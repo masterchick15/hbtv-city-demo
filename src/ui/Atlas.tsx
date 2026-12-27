@@ -64,7 +64,7 @@ export function Atlas({ selected, period, onSelect, onExplore }: Props) {
 
   const transition = dragging ? 'none' : manual ? 'transform .22s ease-out' : 'transform .85s cubic-bezier(.2,.72,.16,1)'
   const transform = `translate3d(${view.x}px,${view.y}px,0) scale(${view.zoom})`
-  return <div className={`atlas absolute inset-0 touch-none overflow-hidden period-${period}`} aria-label="City overview"
+  return <div className={`atlas absolute inset-0 touch-none overflow-hidden period-${period}`} aria-label="Toàn cảnh thành phố"
     onWheel={e => scale(Math.exp(-e.deltaY * .0011), e.clientX - w / 2, e.clientY - h / 2)}
     onPointerDown={e => {
       if (e.button !== 0) return

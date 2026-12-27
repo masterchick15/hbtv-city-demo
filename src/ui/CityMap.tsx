@@ -68,7 +68,7 @@ export function MiniMap({ selected, frame, open }: { selected: number; frame?: F
   const center: Point = frame ? [frame.x, frame.z] : districts[selected].center
   const r = frame ? (frame.level === 'drive' ? 255 : 214) : 509
   const focus: Point = frame ? center : [0, 0]
-  return <button className="mini-map pointer-events-auto" title="Open city map (M)" aria-label="Open city map" onClick={open}>
+  return <button className="mini-map pointer-events-auto" title="Mở bản đồ thành phố (M)" aria-label="Mở bản đồ thành phố" onClick={open}>
     <svg viewBox={`${focus[0] - r} ${focus[1] - r} ${r * 2} ${r * 2}`} className="mini-graphic" aria-hidden="true">
       <BasePlan compact={!frame} />
       {frame?.parkedCars.map(([cx, cz], idx) => (
@@ -91,19 +91,19 @@ export function CityMap({ initial, frame, available, close, go, metroTab, tour }
   const d = districts[i], stop = stations[i]
   const { eta } = stationStatus(frame?.time ?? 0, i)
   const travel = (p: Stop, driveMode = false) => go(i, p, driveMode)
-  return <section className="city-map dialog" role="dialog" aria-modal="true" aria-label="City map">
+  return <section className="city-map dialog" role="dialog" aria-modal="true" aria-label="Bản đồ thành phố">
     <div className="panel-top">
-      <h2>City map</h2>
+      <h2>Bản đồ thành phố</h2>
       <div className="segments">
-        <button aria-pressed={!metro} onClick={() => tab(false)}><Layers3 size={16}/> Districts</button>
-        <button aria-pressed={metro} onClick={() => tab(true)}><TrainFront size={17}/> Metro</button>
+        <button aria-pressed={!metro} onClick={() => tab(false)}><Layers3 size={16}/> Khu vực</button>
+        <button aria-pressed={metro} onClick={() => tab(true)}><TrainFront size={17}/> Tàu điện trên cao</button>
       </div>
-      <button aria-label="Close map" className="close" onClick={close}><X size={20}/></button>
+      <button aria-label="Đóng bản đồ" className="close" onClick={close}><X size={20}/></button>
     </div>
     <div className="map-body">
       <div className="map-viewport">
         <div className="map-drawing">
-          <svg viewBox="-565 -500 1130 1000" aria-label="North-up map of HBTV Media City" className="absolute inset-0 w-full h-full">
+          <svg viewBox="-565 -500 1130 1000" aria-label="Bản đồ HBTV Media City hướng Bắc lên trên" className="absolute inset-0 w-full h-full">
             <BasePlan compact={false}/>
             {frame && <>
               {frame.parkedCars.map(([cx, cz], idx) => (
@@ -129,30 +129,30 @@ export function CityMap({ initial, frame, available, close, go, metroTab, tour }
       </div>
       <div className="map-side panel-scroll">
         <div className="flex items-center justify-between gap-3">
-          <span className="eyebrow">{metro ? 'CIRCLE LINE' : 'DISTRICT'} {count(i+1)} <em>/ 07</em></span>
+          <span className="eyebrow">{metro ? 'TUYẾN VÒNG TRÒN' : 'KHU VỰC'} {count(i+1)} <em>/ 07</em></span>
           <div className="flex gap-2">
-            <button aria-label="Previous" className="close" onClick={() => select((i+6)%7)}><ChevronLeft size={18}/></button>
-            <button aria-label="Next" className="close" onClick={() => select((i+1)%7)}><ChevronRight size={18}/></button>
+            <button aria-label="Khu vực trước" className="close" onClick={() => select((i+6)%7)}><ChevronLeft size={18}/></button>
+            <button aria-label="Khu vực tiếp theo" className="close" onClick={() => select((i+1)%7)}><ChevronRight size={18}/></button>
           </div>
         </div>
         <h3>{metro ? stop.name : d.name}</h3>
         {metro ? <>
-          <p>{frame ? (eta ? `Arrives in ${Math.ceil(eta)} seconds` : 'Train at platform') : 'Elevated Metro'} &middot; Clockwise</p>
+          <p>{frame ? (eta ? `Đến sau ${Math.ceil(eta)} giây` : 'Tàu đang ở sân ga') : 'Tàu điện trên cao'} &middot; Theo chiều kim đồng hồ</p>
           <div className="station-list">
             {stations.map((station, j) => <button key={j} aria-pressed={i === j} onClick={() => select(j)}><span/>{station.name}</button>)}
           </div>
-          <button className="primary w-full" onClick={() => travel(stop)}>{available ? 'Travel to station' : 'Preview district'}<ArrowRight size={18}/></button>
+          <button className="primary w-full" onClick={() => travel(stop)}>{available ? 'Di chuyển đến ga' : 'Xem trước khu vực'}<ArrowRight size={18}/></button>
         </> : <>
-          <p>{d.area} ha target &middot; {stop.name}</p>
+          <p>Diện tích quy hoạch: {d.area} ha &middot; {stop.name}</p>
           <p>{d.guide}</p>
-          <h4>{available ? 'Fast travel' : '360\u00b0 captures'}</h4>
+          <h4>{available ? 'Di chuyển nhanh' : 'Góc nhìn 360°'}</h4>
           <div className="destinations">
             {available ? <>
               {d.places.map(place => <button key={place.name} onClick={() => travel(place)}><MapPin size={16}/><span>{place.name}</span><ArrowRight size={16}/></button>)}
-              <button className="primary w-full" onClick={() => travel(d.places[0], true)}><CarFront size={17}/>Drive in {d.short}<ArrowRight size={16}/></button>
+              <button className="primary w-full" onClick={() => travel(d.places[0], true)}><CarFront size={17}/>Lái xe tại {d.short}<ArrowRight size={16}/></button>
             </> : <>
               {photos.filter(p => p.district === i).map(p => <button key={p.id} onClick={() => { close(); tour(p.id) }}><Rotate3d size={16}/><span>{p.title}</span><ArrowRight size={16}/></button>)}
-              <button className="primary w-full" onClick={() => travel(d.places[0])}>Preview district <Expand size={16}/></button>
+              <button className="primary w-full" onClick={() => travel(d.places[0])}>Xem trước khu vực <Expand size={16}/></button>
             </>}
           </div>
         </>}

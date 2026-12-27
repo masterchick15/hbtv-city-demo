@@ -24,16 +24,16 @@ export function Toolbar({ home, period, open, sound, mute }: Props) {
   }
   return <header className="toolbar flex items-start justify-between pointer-events-none">
     <div className="brand-area">
-      {home ? <button title="Return to city overview" aria-label="Return to city overview" onClick={home} className="back-home"><ArrowLeft size={19}/><Wordmark/></button> : <Wordmark/>}
+      {home ? <button title="Trở về toàn cảnh thành phố" aria-label="Trở về toàn cảnh thành phố" onClick={home} className="back-home"><ArrowLeft size={19}/><Wordmark/></button> : <Wordmark/>}
     </div>
     <div className="toolbar-right flex items-center pointer-events-auto">
-      <button className="glass-pill time" onClick={() => open('time')} title="Time of day" aria-label="Time of day"><Icon size={20}/>{time}<ChevronDown size={14}/></button>
+      <button className="glass-pill time" onClick={() => open('time')} title="Thời gian trong ngày" aria-label="Thời gian trong ngày"><Icon size={20}/>{time}<ChevronDown size={14}/></button>
       <span className="toolbar-rule"/>
-      <button title={sound ? 'Mute sound' : 'Enable sound'} aria-label={sound ? 'Mute sound' : 'Enable sound'} className="round audio" onClick={mute}>{sound ? <Volume2/> : <VolumeX/>}</button>
-      <button title="Controls" aria-label="Controls" className="round help" onClick={() => open('help')}><Gamepad2/></button>
-      <button title="Settings" aria-label="Settings" className="round" onClick={() => open('settings')}><Settings/></button>
-      <button title={full ? 'Exit fullscreen' : 'Fullscreen'} aria-label={full ? 'Exit fullscreen' : 'Fullscreen'} className="round expand" onClick={toggle}>{full ? <Minimize/> : <Fullscreen/>}</button>
+      <button title={sound ? 'Tắt âm thanh' : 'Bật âm thanh'} aria-label={sound ? 'Tắt âm thanh' : 'Bật âm thanh'} className="round audio" onClick={mute}>{sound ? <Volume2/> : <VolumeX/>}</button>
+      <button title="Điều khiển" aria-label="Điều khiển" className="round help" onClick={() => open('help')}><Gamepad2/></button>
+      <button title="Cài đặt" aria-label="Cài đặt" className="round" onClick={() => open('settings')}><Settings/></button>
+      <button title={full ? 'Thoát toàn màn hình' : 'Toàn màn hình'} aria-label={full ? 'Thoát toàn màn hình' : 'Toàn màn hình'} className="round expand" onClick={toggle}>{full ? <Minimize/> : <Fullscreen/>}</button>
     </div>
-    {denied && <div className="fullscreen-note"><Info size={14}/> Fullscreen is blocked in this window.</div>}
+    {denied && <div className="fullscreen-note"><Info size={14}/> Cửa sổ này không cho phép bật chế độ toàn màn hình.</div>}
   </header>
 }

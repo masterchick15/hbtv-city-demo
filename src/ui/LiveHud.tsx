@@ -6,6 +6,7 @@ import { trainAt } from '../sim/transit'
 import { count } from './identity'
 
 const modes: CameraMode[] = ['Third person', 'First person', 'Aerial']
+const modeLabel = (mode: CameraMode) => mode === 'Third person' ? 'Góc nhìn thứ ba' : mode === 'First person' ? 'Góc nhìn thứ nhất' : 'Góc nhìn trên cao'
 
 function Joystick({ game }: { game: Game }) {
   const [axis, move] = useState([0, 0])
@@ -33,29 +34,29 @@ export function LiveHud({ frame, game, map }: { frame: Frame; game: Game; map: (
   return <>
     {frame.mode === 'First person' && !driving && <div className="crosshair" />}
     <div className="live-location">
-      <span className="eyebrow">{frame.mode === 'Aerial' ? 'Aerial view' : driving ? 'Cruising' : `District ${count(frame.district + 1)}`}</span>
+      <span className="eyebrow">{frame.mode === 'Aerial' ? 'Góc nhìn trên cao' : driving ? 'Đang di chuyển' : `Khu ${count(frame.district + 1)}`}</span>
       <h2>{districts[frame.district].name}</h2>
       <button className="nearby" onClick={() => map(true)}>
-        <TrainFront size={16} />{active ? 'Circle Line map' : `${stations[frame.nearest.index].name}  /  ${Math.round(frame.nearest.dist)} m`}
+        <TrainFront size={16} />{active ? 'Bản đồ tuyến vòng tròn' : `${stations[frame.nearest.index].name}  /  ${Math.round(frame.nearest.dist)} m`}
       </button>
     </div>
 
     <div className="live-camera flex items-center gap-2">
       <div className="relative">
-        {menu && <div className="small-pop camera-pop">{modes.map(view => <button key={view} aria-pressed={view === frame.mode} onClick={() => set(view)}>{view === 'First person' && driving ? 'Cockpit' : view}</button>)}</div>}
-        <button aria-label="Change camera" className="glass-pill" aria-expanded={menu} onClick={() => toggle(!menu)}>
+        {menu && <div className="small-pop camera-pop">{modes.map(view => <button key={view} aria-pressed={view === frame.mode} onClick={() => set(view)}>{view === 'First person' && driving ? 'Buồng lái' : modeLabel(view)}</button>)}</div>}
+        <button aria-label="Đổi góc nhìn" className="glass-pill" aria-expanded={menu} onClick={() => toggle(!menu)}>
           <Camera size={18} />
-          <span>{frame.mode === 'First person' && driving ? 'Cockpit' : frame.mode}</span>
+          <span>{frame.mode === 'First person' && driving ? 'Buồng lái' : modeLabel(frame.mode)}</span>
           <ChevronDown size={14} />
         </button>
       </div>
       <button
-        aria-label={driving ? 'Exit car' : 'Drive car'}
-        title={driving ? 'Exit vehicle (F)' : 'Summon & drive sports car (V)'}
+        aria-label={driving ? 'Xuống xe' : 'Lái xe'}
+        title={driving ? 'Thoát vehicle (F)' : 'Summon & drive sports car (V)'}
         className={`glass-pill drive-toggle ${driving ? 'active-drive' : ''}`}
         onClick={() => game.drive()}
       >
-        {driving ? <><LogOut size={17} /><span>Exit Car</span></> : <><CarFront size={18} /><span>Drive Car</span></>}
+        {driving ? <><LogOut size={17} /><span>Xuống xe</span></> : <><CarFront size={18} /><span>Lái xe</span></>}
       </button>
     </div>
 
@@ -64,12 +65,12 @@ export function LiveHud({ frame, game, map }: { frame: Frame; game: Game; map: (
       <span className="line-track">{stations.map((s, j) => <i key={j} title={s.name} className={(frame.train === -1 ? frame.stop : stopped ? from : next) === j ? 'current' : frame.ridingTo === j ? 'marked' : ''} />)}</span>
     </button>}
 
-    {driving && frame.car && <div className="speedometer" aria-label="Vehicle telemetry">
+    {driving && frame.car && <div className="speedometer" aria-label="Thông số xe">
       <div className="speedo-header">
         <button
           type="button"
           className="car-model-btn"
-          title="Switch vehicle model (X)"
+          title="Đổi mẫu xe (X)"
           onClick={() => game.input('KeyX')}
         >
           <CarFront size={13} />
@@ -81,8 +82,8 @@ export function LiveHud({ frame, game, map }: { frame: Frame; game: Game; map: (
           <button
             type="button"
             className="paint-dot"
-            title="Respray metallic paint (P)"
-            aria-label="Respray car paint"
+            title="Đổi màu sơn kim loại (P)"
+            aria-label="Đổi màu sơn xe"
             style={{ backgroundColor: frame.car.colorHex }}
             onClick={() => game.input('KeyP')}
           />
@@ -106,15 +107,15 @@ export function LiveHud({ frame, game, map }: { frame: Frame; game: Game; map: (
           type="button"
           className={`car-chip ${frame.car.highBeam ? 'on' : ''}`}
           onClick={() => game.input('KeyL')}
-          title="Toggle High Beams (L)"
+          title="Bật/tắt đèn pha (L)"
         >
-          <Lightbulb size={12} /> Beams
+          <Lightbulb size={12} /> Đèn pha
         </button>
         <button
           type="button"
           className="car-chip"
           onClick={() => game.input('KeyR')}
-          title="Switch Radio Station (R)"
+          title="Đổi kênh radio (R)"
         >
           <Radio size={12} /> Radio
         </button>
@@ -122,9 +123,9 @@ export function LiveHud({ frame, game, map }: { frame: Frame; game: Game; map: (
           type="button"
           className="car-chip"
           onClick={() => game.input('KeyG')}
-          title="Honk Horn (G)"
+          title="Bấm còi (G)"
         >
-          <Volume2 size={12} /> Horn
+          <Volume2 size={12} /> Còi
         </button>
       </div>
     </div>}
@@ -136,16 +137,16 @@ export function LiveHud({ frame, game, map }: { frame: Frame; game: Game; map: (
         <span className="flex items-center justify-center gap-3"><kbd>E</kbd>{frame.prompt}</span>
         {frame.detail && <small>{frame.detail}</small>}
       </button> : driving ? <div className="keyboard-hints">
-        <span><kbd>WASD</kbd>Drive</span>
-        <span><kbd>Space</kbd>Drift</span>
-        <span><kbd>X</kbd>Switch Car</span>
-        <span><kbd>C</kbd>{frame.mode === 'First person' ? 'Chase' : 'Cockpit'}</span>
-        <span><kbd>F</kbd>Exit</span>
+        <span><kbd>WASD</kbd>Lái xe</span>
+        <span><kbd>Space</kbd>Trượt</span>
+        <span><kbd>X</kbd>Đổi xe</span>
+        <span><kbd>C</kbd>{frame.mode === 'First person' ? 'Bám đuổi' : 'Buồng lái'}</span>
+        <span><kbd>F</kbd>Thoát</span>
       </div> : <div className="keyboard-hints">
-        <span><kbd>WASD</kbd>{frame.mode === 'Aerial' ? 'Pan' : 'Move'}</span>
-        <span><kbd>V</kbd>Drive</span>
-        <span><kbd>C</kbd>Camera</span>
-        <span><kbd>M</kbd>Map</span>
+        <span><kbd>WASD</kbd>{frame.mode === 'Aerial' ? 'Di chuyển bản đồ' : 'Di chuyển'}</span>
+        <span><kbd>V</kbd>Lái xe</span>
+        <span><kbd>C</kbd>Góc nhìn</span>
+        <span><kbd>M</kbd>Bản đồ</span>
       </div>}
     </div>
 
@@ -155,7 +156,7 @@ export function LiveHud({ frame, game, map }: { frame: Frame; game: Game; map: (
         {driving ? (
           <button
             className="round jump"
-            aria-label="Drift handbrake"
+            aria-label="Phanh tay drift"
             onPointerDown={() => game.handbrake(true)}
             onPointerUp={() => game.handbrake(false)}
             onPointerCancel={() => game.handbrake(false)}
@@ -163,10 +164,10 @@ export function LiveHud({ frame, game, map }: { frame: Frame; game: Game; map: (
             <Disc size={21} />
           </button>
         ) : (
-          <button className="round jump" aria-label="Jump" onPointerDown={() => game.input('Space')}><ArrowUp size={22} /></button>
+          <button className="round jump" aria-label="Nhảy" onPointerDown={() => game.input('Space')}><ArrowUp size={22} /></button>
         )}
       </div>
     </div>
-    <button aria-label="View district map" className="mobile-location" onClick={() => map(false)}><Navigation size={14} />{districts[frame.district].short}</button>
+    <button aria-label="Xem bản đồ khu vực" className="mobile-location" onClick={() => map(false)}><Navigation size={14} />{districts[frame.district].short}</button>
   </>
 }

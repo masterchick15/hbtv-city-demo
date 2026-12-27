@@ -3,9 +3,9 @@ import type { Period } from '../city/plan'
 
 export const symbols = [Building2, Trophy, BedDouble, Palmtree, Star, Drama, Radio]
 export const periods: Record<Period, { name: string; time: string; icon: typeof Sun }> = {
-  day: { name: 'Daylight', time: '10:00', icon: Sun },
-  dusk: { name: 'Sunset', time: '18:30', icon: Sunset },
-  night: { name: 'Night', time: '22:00', icon: Moon },
+  day: { name: 'Ban ngày', time: '10:00', icon: Sun },
+  dusk: { name: 'Hoàng hôn', time: '18:30', icon: Sunset },
+  night: { name: 'Ban đêm', time: '22:00', icon: Moon },
 }
 export const count = (n: number) => n.toString().padStart(2, '0')
 

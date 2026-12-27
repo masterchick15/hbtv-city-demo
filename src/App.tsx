@@ -178,10 +178,10 @@ export default function App() {
   })
 
   return <main className={`experience relative w-screen overflow-hidden isolate ${screen} ${hidden ? 'hud-hidden' : ''}`}>
-    <canvas ref={canvas} className={`city-canvas absolute inset-0 h-full w-full ${live ? 'show' : ''}`} aria-label="Interactive 3D city" aria-hidden={!live}/>
+    <canvas ref={canvas} className={`city-canvas absolute inset-0 h-full w-full ${live ? 'show' : ''}`} aria-label="Thành phố 3D tương tác" aria-hidden={!live}/>
     {screen === 'atlas' && <Atlas selected={selected} period={config.period} onSelect={selectDistrict} onExplore={enterDistrict}/>}
     {(guide || loading) && <div className={`absolute inset-0 guide-image period-${config.period}`}>
-      <img key={selected} src={`/art/${districts[selected].key}.webp`} className="city-art" alt={`${districts[selected].name} illustration`} draggable="false" />
+      <img key={selected} src={`/art/${districts[selected].key}.webp`} className="city-art" alt={`Minh họa ${districts[selected].name}`} draggable="false" />
       <div className="guide-shade absolute inset-0"/>
     </div>}
     {screen === 'panorama' && <Panorama id={photo} change={tour} back={() => view('guide')} map={() => map()} unavailable={failed} info={()=> open('compatibility')} museum={()=>{ setDoor(undefined); open('exhibit') }}/>}
@@ -193,7 +193,7 @@ export default function App() {
       {!loading && <MiniMap frame={live ? frame : undefined} selected={current} open={()=> map()}/>}
     </>}
     {loading && <div className="loading-screen">
-      <button className="glass-pill" onClick={home}><ArrowLeft size={18}/> Overview</button>
+      <button className="glass-pill" onClick={home}><ArrowLeft size={18}/> Toàn cảnh</button>
       <div><div className="eyebrow"><LoaderCircle size={16} className="animate-spin"/>{stage}</div>
         <h1>{districts[selected].name}</h1><div className="loader-line"/></div>
     </div>}

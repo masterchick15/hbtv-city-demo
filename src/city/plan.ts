@@ -35,87 +35,87 @@ export const piers = [-7, 64, 176, 245].map(x => ({ x, start: shore(x) - 3, leng
 // Atlas anchors are percentages on two different illustrations, not world positions.
 export const districts: District[] = [
   {
-    name: 'Central District', short: 'Central', key: 'central', accent: '#ffcf66', area: 13.5,
+    name: 'Khu Trung tâm', short: 'Trung tâm', key: 'central', accent: '#ffcf66', area: 13.5,
     center: [0, 0], pin: [49.1, 24], dayPin: [49, 17],
     places: [
-      { name: 'Central Plaza', pose: [0, 144, 0] },
-      { name: 'Central Tower & Grand Mall lift', pose: [0, 55, 0] },
-      { name: 'Commercial Boulevard', pose: [-23, 165, -.18] },
+      { name: 'Quảng trường Trung tâm', pose: [0, 144, 0] },
+      { name: 'Thang máy Central Tower & Grand Mall', pose: [0, 55, 0] },
+      { name: 'Đại lộ Thương mại', pose: [-23, 165, -.18] },
       { name: 'HBTV Headquarters', pose: [-149, 22, 0] },
-      { name: 'Innovation Center', pose: [64, -125, 0] },
+      { name: 'Trung tâm Đổi mới sáng tạo', pose: [64, -125, 0] },
     ],
-    guide: 'Follow the fountain jets to Grand Mall. The central lift leads to the football pitch on top of HBTV Central Tower.',
+    guide: 'Đi theo đài phun nước đến Grand Mall. Thang máy trung tâm sẽ đưa bạn lên sân bóng trên đỉnh HBTV Central Tower.',
   },
   {
-    name: 'Sports District', short: 'Sports', key: 'sports', accent: '#63b6ff', area: 12.5,
+    name: 'Khu Thể thao', short: 'Thể thao', key: 'sports', accent: '#63b6ff', area: 12.5,
     center: [307, -270], pin: [70.5, 31], dayPin: [71.3, 31],
     places: [
       { name: 'HBTV Stadium', pose: [246, -155, .06] },
-      { name: 'Stadium south gate', pose: [257, -204, 0] },
-      { name: 'Football Academy', pose: [399, -257, 1.58] },
-      { name: 'Fan Plaza & Football Zone', pose: [208, -161, 0] },
-      { name: 'Indoor Sports Arena', pose: [333, -127, 0] },
+      { name: 'Cổng phía Nam sân vận động', pose: [257, -204, 0] },
+      { name: 'Học viện Bóng đá', pose: [399, -257, 1.58] },
+      { name: 'Quảng trường Cổ động viên & Khu Bóng đá', pose: [208, -161, 0] },
+      { name: 'Nhà thi đấu Thể thao trong nhà', pose: [333, -127, 0] },
     ],
-    guide: 'Cross the fan plaza to the south gate of HBTV Stadium, or try a shot at the football zone to the west of the entrance.',
+    guide: 'Đi qua quảng trường cổ động viên đến cổng phía Nam của HBTV Stadium, hoặc thử sút bóng tại khu bóng đá ở phía Tây lối vào.',
   },
   {
-    name: 'Hospitality District', short: 'Hospitality', key: 'hospitality', accent: '#ffa85d', area: 8.5,
+    name: 'Khu Nghỉ dưỡng & Khách sạn', short: 'Nghỉ dưỡng', key: 'hospitality', accent: '#ffa85d', area: 8.5,
     center: [340, 0], pin: [82.2, 48.2], dayPin: [80.4, 48],
     places: [
       { name: 'HBTV Grand Hotel', pose: [326, 66, 0] },
-      { name: 'Rooftop pool lift', pose: [326, 25, 0] },
-      { name: 'VIP Residence', pose: [439, -21, 0] },
-      { name: 'Spa & Wellness', pose: [441, 80, 0] },
-      { name: 'Event Center', pose: [271, -47, 0] },
+      { name: 'Thang máy hồ bơi sân thượng', pose: [326, 25, 0] },
+      { name: 'Khu Căn hộ VIP', pose: [439, -21, 0] },
+      { name: 'Spa & Chăm sóc sức khỏe', pose: [441, 80, 0] },
+      { name: 'Trung tâm Sự kiện', pose: [271, -47, 0] },
     ],
-    guide: 'Pass through the resort gardens and take the Grand Hotel lift to the rooftop infinity pool and private cabanas.',
+    guide: 'Dạo qua những khu vườn nghỉ dưỡng, sau đó đi thang máy của Grand Hotel lên hồ bơi vô cực trên sân thượng và các chòi nghỉ riêng.',
   },
   {
-    name: 'Leisure & Lifestyle District', short: 'Leisure', key: 'leisure', accent: '#ff79ca', area: 14.5,
+    name: 'Khu Vui chơi & Phong cách sống', short: 'Vui chơi', key: 'leisure', accent: '#ff79ca', area: 14.5,
     center: [286, 246], pin: [77, 73.5], dayPin: [75.2, 69],
     places: [
-      { name: 'Yacht Marina', pose: [118, 296, 2.95] },
-      { name: 'Central Park & Festival Garden', pose: [234, 250, .08] },
-      { name: 'Shopping Promenade', pose: [180, 266, -1.67] },
-      { name: 'HBTV Sky Club Rooftop Pool & DJ', pose: [385, 320, 0] },
-      { name: 'Nightclub & DJ', pose: [326, 320, 0] },
-      { name: 'Live Music Lounge', pose: [444, 320, 0] },
-      { name: 'Adults-only Clubs & Private Spa', pose: [408, 370, 0] },
-      { name: 'Marina Clubhouse', pose: [213, 318, -.58] },
+      { name: 'Bến du thuyền', pose: [118, 296, 2.95] },
+      { name: 'Công viên Trung tâm & Vườn Lễ hội', pose: [234, 250, .08] },
+      { name: 'Phố Mua sắm', pose: [180, 266, -1.67] },
+      { name: 'Hồ bơi sân thượng & DJ tại HBTV Sky Club', pose: [385, 320, 0] },
+      { name: 'Hộp đêm & DJ', pose: [326, 320, 0] },
+      { name: 'Phòng nhạc sống', pose: [444, 320, 0] },
+      { name: 'CLB người lớn & Spa riêng tư', pose: [408, 370, 0] },
+      { name: 'Câu lạc bộ Bến du thuyền', pose: [213, 318, -.58] },
     ],
-    guide: 'Explore the waterfront promenade, then head east to HBTV Sky Club for the rooftop infinity pool and DJ terrace. The nightlife frontage includes a nightclub, live-music lounge, adults-only clubs and private spa venues.',
+    guide: 'Khám phá phố đi bộ ven biển, sau đó đi về phía Đông đến HBTV Sky Club để trải nghiệm hồ bơi vô cực và sân hiên DJ trên tầng thượng. Khu phố nightlife có hộp đêm, lounge nhạc sống, câu lạc bộ dành cho người lớn và spa riêng tư.',
   },
   {
-    name: 'Talent District', short: 'Talent', key: 'talent', accent: '#4fe2c6', area: 8.5,
+    name: 'Khu Tài năng', short: 'Tài năng', key: 'talent', accent: '#4fe2c6', area: 8.5,
     center: [-283, 253], pin: [19.8, 69], dayPin: [20.7, 69],
     places: [
-      { name: 'Fan Zone', pose: [-92, 336, 0] },
-      { name: 'Talent Campus Gate', pose: [-361, 364, 0] },
-      { name: 'Production Studios', pose: [-199, 309, 0] },
+      { name: 'Khu Cổ động viên', pose: [-92, 336, 0] },
+      { name: 'Cổng Khu Tài năng', pose: [-361, 364, 0] },
+      { name: 'Các Studio Sản xuất', pose: [-199, 309, 0] },
     ],
-    guide: 'Visit the merchandise walk and event stage in public Zone C. Zone B is for production staff and Zone A is reserved for residents.',
+    guide: 'Tham quan phố bán vật phẩm và sân khấu sự kiện tại Khu C mở cửa cho công chúng. Khu B dành cho nhân sự sản xuất và Khu A được giới hạn cho cư dân.',
   },
   {
-    name: 'Entertainment District', short: 'Entertainment', key: 'entertainment', accent: '#cb94ff', area: 9.5,
+    name: 'Khu Giải trí', short: 'Giải trí', key: 'entertainment', accent: '#cb94ff', area: 9.5,
     center: [-345, 0], pin: [17, 49], dayPin: [18.2, 50],
     places: [
       { name: 'HBTV Concert Hall', pose: [-334, 89, 0] },
       { name: 'HBTV Museum', pose: [-276, -20, 0] },
-      { name: 'Esports Arena', pose: [-428, -8, 0] },
-      { name: 'Convention Center', pose: [-435, 107, 0] },
+      { name: 'Đấu trường Thể thao điện tử', pose: [-428, -8, 0] },
+      { name: 'Trung tâm Hội nghị', pose: [-435, 107, 0] },
     ],
-    guide: 'Explore the shell roofs of the Concert Hall, then head northeast to the museum arcade for the HBTV archive and trophy exhibits.',
+    guide: 'Khám phá kiến trúc mái vòm của Concert Hall, sau đó đi về phía Đông Bắc đến khu trưng bày của bảo tàng để xem tư liệu lưu trữ và các bộ sưu tập cúp HBTV.',
   },
   {
-    name: 'Media District', short: 'Media', key: 'media', accent: '#64d9ff', area: 10.5,
+    name: 'Khu Truyền thông', short: 'Truyền thông', key: 'media', accent: '#64d9ff', area: 10.5,
     center: [-303, -272], pin: [28, 26], dayPin: [27.3, 28],
     places: [
       { name: 'HBTV Studio Center', pose: [-310, -213, 0] },
-      { name: 'Broadcasting HQ', pose: [-187, -298, 0] },
-      { name: 'Trophy Factory', pose: [-437, -213, 0] },
-      { name: 'Media Plaza & Gallery', pose: [-280, -140, 0] },
+      { name: 'Trụ sở Phát sóng', pose: [-187, -298, 0] },
+      { name: 'Nhà máy Sản xuất Cúp', pose: [-437, -213, 0] },
+      { name: 'Quảng trường Truyền thông & Phòng trưng bày', pose: [-280, -140, 0] },
     ],
-    guide: 'Look for the rooftop satellite dishes at Studio Center. Follow the gallery walk from Media Plaza toward the broadcast towers.',
+    guide: 'Hãy tìm các chảo vệ tinh trên mái Studio Center. Đi theo lối dạo phòng trưng bày từ quảng trường truyền thông về phía các tháp phát sóng.',
   },
 ]
 
@@ -123,7 +123,7 @@ export const stationStep = TAU / districts.length
 export const stations = districts.map(({ short }, i) => {
   const angle = stationStep * i
   const [x, z] = polar(angle, railRadius + 25)
-  return { name: `${short} Station`, angle, at: polar(angle, railRadius), pose: [x, z, angle + Math.PI] as Pose }
+  return { name: `Ga ${short}`, angle, at: polar(angle, railRadius), pose: [x, z, angle + Math.PI] as Pose }
 })
 
 export function districtAt(x: number, z: number) {

@@ -68,34 +68,34 @@ export function Panorama({ id, change, back, map, info, museum, unavailable }: {
     window.addEventListener('resize', resize)
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); window.removeEventListener('resize', resize) }
   }, [loaded, url, distance, yaw, pitch])
-  return <section className="pano absolute inset-0" aria-label="Interactive panorama preview">
+  return <section className="pano absolute inset-0" aria-label="Bản xem trước toàn cảnh tương tác">
     <div className="pano-stage absolute inset-0 overflow-hidden touch-none"
       onPointerDown={e => {
         pointer.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
         e.currentTarget.setPointerCapture(e.pointerId)
       }} onPointerMove={move} onPointerUp={()=>{pointer.current=null}} onPointerCancel={()=>{pointer.current=null}}
       onWheel={e => scale(Math.exp(-e.deltaY * .0011))} onDoubleClick={reset}>
-      {loaded === url ? <canvas className="h-full w-full" ref={paper} aria-label={`Panorama: ${image.title}`}/> : <div className="absolute inset-0 flex items-center justify-center">{broken ? 'Panorama could not be loaded.' : <LoaderCircle className="animate-spin"/>}</div>}
+      {loaded === url ? <canvas className="h-full w-full" ref={paper} aria-label={`Toàn cảnh: ${image.title}`}/> : <div className="absolute inset-0 flex items-center justify-center">{broken ? 'Không thể tải ảnh toàn cảnh.' : <LoaderCircle className="animate-spin"/>}</div>}
     </div>
     <div className="pano-vignette absolute inset-0 pointer-events-none"/>
     <div className="pano-heading flex justify-between items-center gap-3">
-      <button className="glass-pill" onClick={back}><ArrowLeft size={17}/> Back</button>
-      <button className="preview-status" onClick={info}><Info size={15}/> {unavailable ? 'WebGPU unavailable' : 'Preview'} &middot; 360&deg; capture</button>
-      <button className="round" onClick={map} aria-label="Open city map"><City/></button>
+      <button className="glass-pill" onClick={back}><ArrowLeft size={17}/> Quay lại</button>
+      <button className="preview-status" onClick={info}><Info size={15}/> {unavailable ? 'WebGPU không khả dụng' : 'Xem trước'} &middot; ảnh 360°</button>
+      <button className="round" onClick={map} aria-label="Mở bản đồ thành phố"><City/></button>
     </div>
     <div className="pano-caption">
       <div className="eyebrow"><Rotate3d size={17}/> {districts[image.district].name}</div>
       <h2>{image.title}</h2>
       <div className="flex items-center gap-2">
-        <button className="round" onClick={()=>next(-1)} aria-label="Previous panorama"><ChevronLeft/></button>
-        <button className="round" onClick={()=>next(1)} aria-label="Next panorama"><ChevronRight/></button>
-        {image.district === 5 ? <button className="glass-pill" onClick={museum}>Museum archive</button> : <small>Drag to look around</small>}
+        <button className="round" onClick={()=>next(-1)} aria-label="Ảnh toàn cảnh trước"><ChevronLeft/></button>
+        <button className="round" onClick={()=>next(1)} aria-label="Ảnh toàn cảnh tiếp theo"><ChevronRight/></button>
+        {image.district === 5 ? <button className="glass-pill" onClick={museum}>Tư liệu bảo tàng</button> : <small>Kéo để quan sát xung quanh</small>}
       </div>
     </div>
     <div className="pano-zoom flex gap-2">
-      <button className="round" onClick={()=>scale(.86)} aria-label="Zoom out"><Minus/></button>
-      <button className="round" onClick={()=>scale(1.16)} aria-label="Zoom in"><Plus/></button>
-      <button className="round" onClick={reset} aria-label="Reset view"><RefreshCw/></button>
+      <button className="round" onClick={()=>scale(.86)} aria-label="Thu nhỏ"><Minus/></button>
+      <button className="round" onClick={()=>scale(1.16)} aria-label="Phóng to"><Plus/></button>
+      <button className="round" onClick={reset} aria-label="Đặt lại góc nhìn"><RefreshCw/></button>
     </div>
   </section>
 }

@@ -137,7 +137,7 @@ export function startGame(
   function toggleDrive() {
     if (!player || !actions) return
     const car = player.quickDrive()
-    if (car) actions.say(`${car.spec.model}  •  WASD Drive, Space Drift`, t)
+    if (car) actions.say(`${car.spec.model}  •  WASD Lái xe, Space Drift`, t)
     report = 0
   }
 
@@ -154,7 +154,7 @@ export function startGame(
         const near = world.vehicles.nearest(player.position.x, player.position.z, 8.5)
         if (near) {
           player.enterCar(near)
-          actions.say(`${near.spec.model}  •  WASD Drive, Space Drift`, t)
+          actions.say(`${near.spec.model}  •  WASD Lái xe, Space Drift`, t)
         } else {
           toggleDrive()
         }
@@ -163,12 +163,12 @@ export function startGame(
     }
     if (key === 'KeyX' && player.level === 'drive') {
       const next = player.switchCarModel()
-      if (next) actions.say(`Switched to ${next.spec.model}`, t)
+      if (next) actions.say(`Đã chuyển sang ${next.spec.model}`, t)
       report = 0
     }
     if (key === 'KeyP' && player.level === 'drive') {
       const shade = player.resprayCar()
-      if (shade) actions.say(`Respray: ${shade}`, t)
+      if (shade) actions.say(`Màu sơn mới: ${shade}`, t)
       report = 0
     }
     if (key === 'KeyR' && player.level === 'drive') {
@@ -178,7 +178,7 @@ export function startGame(
     }
     if (key === 'KeyL' && player.level === 'drive') {
       player.toggleHeadlights()
-      actions.say(player.car?.highBeam ? 'High beams ON' : 'Low beams', t)
+      actions.say(player.car?.highBeam ? 'Đã bật đèn pha' : 'Đèn chiếu gần', t)
       report = 0
     }
     if (key === 'KeyG' && player.level === 'drive') {
@@ -204,7 +204,7 @@ export function startGame(
       player.changeView(mode)
       if (driveImmediate) {
         const car = player.quickDrive()
-        if (car) actions.say(`${car.spec.model}  •  WASD Drive, Space Drift`, 0)
+        if (car) actions.say(`${car.spec.model}  •  WASD Lái xe, Space Drift`, 0)
       }
       window.addEventListener('resize', resize)
       callbacks.load('Compiling PBR shaders & GTAO')
