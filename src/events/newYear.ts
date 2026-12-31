@@ -2,6 +2,7 @@
 import * as T from 'three/webgpu'
 import type { City } from '../city/geometry'
 import { createStage } from './stage'
+import { now } from '../utils/vnTime'
 import type { Act } from './poses'
 import type { EventPedestrian } from '../sim/population'
 
@@ -14,12 +15,7 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 
 export function createNewYear(scene: T.Scene, map: City['map'], night: (on: boolean) => void) {
   // ---------- CLOCK ----------
-  let serverOffset = 0, simulated: number | undefined, fast = false, active = false
-  // Trust the web server's clock over a wrong PC clock.
-  fetch(location.href, { method: 'HEAD', cache: 'no-store' }).then(r => {
-    const date = Date.parse(r.headers.get('date') ?? '')
-    if (Math.abs(date - Date.now()) > 3000) serverOffset = date - Date.now()
-  }).catch(() => {})
+  let active = false
 
   // ---------- SOUND (synthesised, no files needed) ----------
   let audio: AudioContext | undefined, noise: AudioBuffer
@@ -179,21 +175,13 @@ export function createNewYear(scene: T.Scene, map: City['map'], night: (on: bool
   const stage = createStage(scene)
   let filming = false
 
-  // ---------- TEST PANEL AND COUNTDOWN ----------
+  // ---------- CAMERA BUTTON AND COUNTDOWN ----------
   const ui = document.createElement('div')
   ui.style.cssText = 'position:fixed;right:16px;top:90px;z-index:50;display:flex;flex-direction:column;gap:4px;font:12px system-ui'
   const title = document.createElement('div')
   title.style.cssText = 'position:fixed;left:0;right:0;top:22%;z-index:40;text-align:center;font:800 64px system-ui;color:#ffe6a3;text-shadow:0 0 24px #000;pointer-events:none'
-  const button = (label: string, at?: number, speedUp = false) => {
-    const b = document.createElement('button')
-    b.textContent = label
-    b.style.cssText = 'padding:6px 10px;border-radius:8px;border:1px solid #c9a45c;background:#10141ccc;color:#fff;cursor:pointer'
-    b.onclick = () => { unlock(); simulated = at; fast = speedUp; reset(); b.blur() }
-    ui.append(b)
-  }
-  button('TEST 22:00 → 00:20', GATHER, true); button('TEST 23:59:30', -30); button('TEST 00:00 show', 0); button('TEST 00:18 finale', 1080); button('Live time')
   const film = document.createElement('button')
-  film.textContent = '🎥 Broadcast camera'; film.style.cssText = 'padding:6px 10px;border-radius:8px;border:0;background:#ffd36b;cursor:pointer'
+  film.textContent = '🎥 Broadcast camera'; film.style.cssText = 'display:none;padding:6px 10px;border-radius:8px;border:0;background:#ffd36b;cursor:pointer'
   film.onclick = () => { filming = !filming; film.blur() }
   ui.append(film)
   const flash = document.createElement('div')
@@ -206,8 +194,7 @@ export function createNewYear(scene: T.Scene, map: City['map'], night: (on: bool
 
   function update(dt: number, camera: T.Camera) {
     listener = camera.position; clock += dt
-    if (simulated !== undefined) simulated = Math.min(END + 1, simulated + dt * (fast && simulated < -30 ? 120 : 1))
-    const t = simulated ?? (Date.now() + serverOffset - MIDNIGHT) / 1000
+    const t = (now() - MIDNIGHT) / 1000
     seconds = t
     const on = t >= GATHER && t <= END
     if (on !== active) { active = on; night(on); film.style.display = on ? '' : 'none'; if (!on) reset() }

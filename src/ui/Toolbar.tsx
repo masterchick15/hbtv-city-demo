@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ChevronDown, Fullscreen, Gamepad2, Info, Minimize, Settings, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, Fullscreen, Gamepad2, Info, Minimize, Settings, Volume2, VolumeX } from 'lucide-react'
 import { periods, Wordmark } from './identity'
+import { vnClock } from '../utils/vnTime'
 import type { Sheet } from './Panels'
 import type { Period } from '../city/plan'
 
@@ -8,7 +9,9 @@ type Props = { home?: () => void; period: Period; open: (sheet: Sheet) => void; 
 export function Toolbar({ home, period, open, sound, mute }: Props) {
   const [full, expand] = useState(!!document.fullscreenElement)
   const [denied, failed] = useState(false)
-  const { time, icon: Icon } = periods[period]
+  const { icon: Icon } = periods[period]
+  const [time, tick] = useState(vnClock)
+  useEffect(() => { const timer = setInterval(() => tick(vnClock()), 1000); return () => clearInterval(timer) }, [])
   useEffect(() => {
     const check = () => expand(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', check)
@@ -27,7 +30,7 @@ export function Toolbar({ home, period, open, sound, mute }: Props) {
       {home ? <button title="Trở về toàn cảnh thành phố" aria-label="Trở về toàn cảnh thành phố" onClick={home} className="back-home"><ArrowLeft size={19}/><Wordmark/></button> : <Wordmark/>}
     </div>
     <div className="toolbar-right flex items-center pointer-events-auto">
-      <button className="glass-pill time" onClick={() => open('time')} title="Thời gian trong ngày" aria-label="Thời gian trong ngày"><Icon size={20}/>{time}<ChevronDown size={14}/></button>
+      <div className="glass-pill time" title="Giờ Việt Nam"><Icon size={20}/>{time}</div>
       <span className="toolbar-rule"/>
       <button title={sound ? 'Tắt âm thanh' : 'Bật âm thanh'} aria-label={sound ? 'Tắt âm thanh' : 'Bật âm thanh'} className="round audio" onClick={mute}>{sound ? <Volume2/> : <VolumeX/>}</button>
       <button title="Điều khiển" aria-label="Điều khiển" className="round help" onClick={() => open('help')}><Gamepad2/></button>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, LoaderCircle } from 'lucide-react'
+import { vnPeriod } from './utils/vnTime'
 import { districts, type CameraMode, type Settings, type Stop } from './city/plan'
 import type { Entrance } from './city/spatial'
 import { capability, type Capability } from './render/gpu'
@@ -30,7 +31,17 @@ export default function App() {
   const [stage, setStage] = useState('')
   const [status, detect] = useState<Capability | null>(null)
   const [checking, check] = useState(false)
-  const [config, settings] = useState<Settings>({ quality: 'Balanced', shadows: true, bloom: true, sensitivity: 1, period: 'dusk' })
+  const [config, settings] = useState<Settings>({ quality: 'Balanced', shadows: true, bloom: true, sensitivity: 1, period: vnPeriod() })
+  // Lighting follows Vietnam time.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const period = vnPeriod()
+      if (period === config.period) return
+      const next = { ...config, period }
+      settings(next); game.current?.configure(next)
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [config])
   const game = useRef<Game | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
@@ -164,7 +175,6 @@ export default function App() {
       if (e.code === 'KeyM') { if (panel === 'map' || panel === 'metro') close(); else map(); return }
       if (panel || screen === 'panorama') return
       if (e.code === 'KeyH') hide(s => !s)
-      if (e.code === 'KeyT') open('time')
       if (!live) {
         if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') selectDistrict(selected + (e.code === 'ArrowLeft' ? -1 : 1))
         if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) enterDistrict()

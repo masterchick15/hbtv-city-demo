@@ -13,7 +13,7 @@ function nameTag(scene: T.Scene, name: string) {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 160
   const g = canvas.getContext('2d')!, texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
-  const sprite = new T.Sprite(new T.SpriteMaterial({ map: texture, transparent: true, depthTest: false }))
+  const sprite = new T.Sprite(new T.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, alphaTest: 0.05 }))
   sprite.scale.set(3.2, 1, 1); scene.add(sprite)
   let timer = 0
   const draw = (bubble = '') => {
