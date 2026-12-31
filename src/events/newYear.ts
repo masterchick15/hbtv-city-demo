@@ -177,7 +177,7 @@ export function createNewYear(scene: T.Scene, map: City['map'], night: (on: bool
 
   // ---------- CAMERA BUTTON AND COUNTDOWN ----------
   const ui = document.createElement('div')
-  ui.style.cssText = 'position:fixed;right:16px;top:90px;z-index:50;display:flex;flex-direction:column;gap:4px;font:12px system-ui'
+  ui.className = 'broadcast-ui' // positioned in panels.css
   const title = document.createElement('div')
   title.style.cssText = 'position:fixed;left:0;right:0;top:22%;z-index:40;text-align:center;font:800 64px system-ui;color:#ffe6a3;text-shadow:0 0 24px #000;pointer-events:none'
   const film = document.createElement('button')

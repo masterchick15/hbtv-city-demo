@@ -355,7 +355,7 @@
   .speed-readout strong { font-size: 30px; }
 }
 @media (pointer: coarse), (max-width: 650px) {
-  .city .mini-map { bottom: auto; top: calc(var(--top) + 62px); width: 90px; }
+  .city .mini-map { bottom: auto; top: calc(var(--top) + 104px); right: var(--edge); width: 84px; }
   .touch-controls { display: flex; align-items: center; justify-content: space-between; bottom: var(--base); inset-inline: var(--edge); pointer-events: none; }
   .touch-controls > * { pointer-events: auto; touch-action: none; }
   .joystick { width: 98px; height: 98px; border-radius: 50%; background: #07132377; border: 1px solid #ffffff6b; display: grid; place-items: center; }
@@ -380,3 +380,40 @@
   kbd, .key-table, .pc-only, .keyboard-hints > span { display: none !important; }
   .touch-instructions { display: block; }
 }
+
+/* Same phone layout for touch devices that report a mouse-like pointer. */
+.is-touch .city .mini-map { bottom: auto; top: calc(var(--top) + 104px); right: var(--edge); width: 84px; }
+.is-touch .touch-controls { display: flex; align-items: center; justify-content: space-between; bottom: var(--base); inset-inline: var(--edge); pointer-events: none; }
+.is-touch .touch-controls > * { pointer-events: auto; touch-action: none; }
+.is-touch .joystick { width: 98px; height: 98px; border-radius: 50%; background: #07132377; border: 1px solid #ffffff6b; display: grid; place-items: center; }
+.is-touch .joystick div { width: 37px; height: 37px; border-radius: 50%; background: #ffffffad; border: 1px solid #fff; }
+.is-touch .touch-controls .jump { --button: 53px; }
+.is-touch .city .keyboard-hints, .is-touch .live-location { display: none; }
+.is-touch .mobile-location { position: absolute; display: flex; align-items: center; gap: 8px; font-size: 12px; left: var(--edge); top: calc(var(--top) + 56px); z-index: 4; background: var(--glass); border-radius: 50px; padding: 8px 13px; }
+.is-touch .mobile-location svg { color: var(--gold); }
+.is-touch .touch-instructions { display: block; }
+.is-touch .route-hud { font-size: 11px; padding: 11px; min-width: 186px; }
+.is-touch .drive-launch span { display: none; }
+.is-touch .drive-launch { padding: 0 13px; }
+.is-touch .speedometer { bottom: auto; right: auto; left: var(--edge); top: calc(var(--top) + 98px); width: 158px; padding: 9px 11px; }
+.is-touch .speed-readout strong { font-size: 26px; }
+.is-touch .car-controls-row { display: none; }
+.is-touch kbd, .is-touch .key-table, .is-touch .pc-only, .is-touch .keyboard-hints { display: none !important; }
+
+/* New Year broadcast camera button */
+.broadcast-ui { position: fixed; right: 16px; top: 90px; z-index: 50; font: 12px system-ui; color: #17120a; }
+@media (pointer: coarse), (max-width: 650px) { .broadcast-ui { right: var(--edge); top: calc(var(--top) + 204px); } }
+.is-touch .broadcast-ui { right: var(--edge); top: calc(var(--top) + 204px); }
+
+/* Phone chat */
+.chat-toggle { position: fixed; z-index: 60; right: var(--edge); bottom: calc(var(--base) + 88px); width: 53px; height: 53px; border-radius: 50%; border: var(--outline); background: var(--glass); font-size: 22px; }
+.chat-toggle[hidden] { display: none; }
+.chat-toggle.unread::after { content: ''; position: absolute; top: 3px; right: 3px; width: 11px; height: 11px; border-radius: 50%; background: var(--gold); }
+.chat-sheet { position: fixed; z-index: 60; left: 10px; right: 10px; bottom: calc(var(--keyboard, 0px) + max(10px, env(safe-area-inset-bottom))); padding: 8px; border-radius: 16px; background: #0b111df2; border: var(--outline); font: 14px system-ui; }
+.chat-log { max-height: 26dvh; overflow: auto; overflow-wrap: anywhere; line-height: 1.5; padding: 0 4px; }
+.chat-row { display: flex; gap: 6px; margin-top: 6px; }
+.chat-row input { flex: 1; min-width: 0; height: 42px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; border: var(--outline); background: #1a2030; color: #fff; font-size: 16px; }
+.chat-row button { width: 42px; height: 42px; border-radius: 10px; border: var(--outline); background: transparent; }
+.chat-row button[aria-label='Gửi'] { background: var(--gold-fill); color: #17120a; border: 0; }
+/* Hide chat and camera button while a panel is open or outside the live city. */
+body:has(.overlay) :is(.chat-toggle, .chat-sheet, .broadcast-ui), body:has(.experience:not(.city)) :is(.chat-toggle, .chat-sheet, .broadcast-ui) { display: none !important; }

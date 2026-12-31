@@ -90,7 +90,7 @@ export class Interaction {
         description: touch ? 'Xe GT sơn bóng' : 'Xe GT sơn bóng  /  WASD Lái xe  •  Space Drift  •  C Buồng lái',
         invoke: () => {
           p.enterCar(car)
-          this.say(`${car.spec.model}  •  Nhấn C để xem buồng lái, Space để drift`, t)
+          this.say(touch ? car.spec.model : `${car.spec.model}  •  Nhấn C để xem buồng lái, Space để drift`, t)
         },
       }
     }

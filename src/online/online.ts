@@ -4,6 +4,7 @@ import { WebGPURenderer } from 'three/webgpu'
 import type { City } from '../city/geometry'
 import { Avatar } from '../sim/avatar'
 import type { Explorer } from '../sim/explorer'
+import { touch } from '../utils/touch'
 import { CATEGORY_OPTIONS, COLOR_HEX, COLOR_NAMES, DEFAULT_LOOK, normalizeLook, type Look } from './looks'
 
 type Remote = { avatar: Avatar; tag: Tag; pos: T.Vector3; goal: T.Vector3; yaw: number; hidden: boolean }
@@ -48,11 +49,47 @@ export function createOnline(city: City, player: Explorer, device: GPUDevice) {
   const log = el('div', 'max-height:160px;overflow:auto;background:#0008;border-radius:8px;padding:6px')
   const input = el('input', field); input.placeholder = 'Nhập tin nhắn...'; input.maxLength = 120
   chat.append(log, input)
-  const note = (text: string) => { log.append(el('div', '', text)); while (log.childElementCount > 40) log.firstChild!.remove(); log.scrollTop = log.scrollHeight }
+  // Phones: the chat stays closed until the round button is tapped.
+  const compact = touch || matchMedia('(max-width: 650px)').matches
+  const toggle = el('button', '', '💬'); toggle.className = 'chat-toggle'; toggle.type = 'button'
+  toggle.setAttribute('aria-label', 'Mở trò chuyện'); toggle.hidden = true
+  const send = () => {
+    if (!input.value.trim() || ws?.readyState !== 1) return
+    ws.send(JSON.stringify({ t: 'chat', text: input.value })); input.value = ''
+  }
+  // Keep the open panel above the on-screen keyboard.
+  const viewport = window.visualViewport
+  const lift = () => { if (compact && viewport) chat.style.setProperty('--keyboard', `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`) }
+  viewport?.addEventListener('resize', lift); viewport?.addEventListener('scroll', lift)
+  const openChat = (open: boolean) => {
+    chat.style.display = open ? '' : 'none'; toggle.hidden = open
+    if (open) { toggle.classList.remove('unread'); log.scrollTop = log.scrollHeight; lift(); input.focus() }
+    else input.blur()
+  }
+  if (compact) {
+    chat.removeAttribute('style'); chat.style.display = 'none'; chat.className = 'chat-sheet'
+    log.removeAttribute('style'); log.className = 'chat-log'
+    input.removeAttribute('style'); input.enterKeyHint = 'send'
+    const action = (text: string, label: string, run: () => void) => {
+      const b = el('button', '', text); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = run
+      return b
+    }
+    const submit = action('➤', 'Gửi', () => { send(); input.focus() })
+    submit.onpointerdown = e => e.preventDefault() // keep the keyboard open
+    const row = el('div', ''); row.className = 'chat-row'
+    row.append(input, submit, action('✕', 'Đóng trò chuyện', () => openChat(false)))
+    chat.append(row)
+    toggle.onclick = () => openChat(true)
+  }
+  const note = (text: string) => {
+    log.append(el('div', '', text)); while (log.childElementCount > 40) log.firstChild!.remove(); log.scrollTop = log.scrollHeight
+    if (compact && chat.style.display === 'none') toggle.classList.add('unread')
+  }
   input.addEventListener('keydown', e => {
     e.stopPropagation() // typing must not move the character
-    if (e.key === 'Enter' && input.value.trim() && ws?.readyState === 1) { ws.send(JSON.stringify({ t: 'chat', text: input.value })); input.value = '' }
-    if (e.key === 'Enter' || e.key === 'Escape') input.blur()
+    if (e.key === 'Enter') send()
+    if (compact) { if (e.key === 'Escape') openChat(false) }
+    else if (e.key === 'Enter' || e.key === 'Escape') input.blur()
   })
 
   // ----- character appearance screen -----
@@ -89,7 +126,7 @@ export function createOnline(city: City, player: Explorer, device: GPUDevice) {
   const reset = el('button', 'padding:11px 15px;border-radius:9px;border:1px solid #ffffff30;background:#ffffff0d;color:#e7edf7;cursor:pointer;font:inherit', 'Đặt lại')
   const solo = el('button', 'padding:11px 15px;border-radius:9px;border:1px solid #ffffff30;background:#ffffff0d;color:#e7edf7;cursor:pointer;font:inherit;display:none', 'Chơi độc lập')
   const enter = el('button', 'padding:11px 19px;border-radius:9px;border:0;background:linear-gradient(135deg,#f5d48b,#c68d32);color:#17120a;font-weight:750;cursor:pointer;font:inherit', 'Vào HBTV Media City →')
-  actions.append(reset, solo, enter); footer.append(status, actions); card.append(heading, content, footer); screen.append(card); document.body.append(screen, chat)
+  actions.append(reset, solo, enter); footer.append(status, actions); card.append(heading, content, footer); screen.append(card); document.body.append(screen, chat, toggle)
 
   let activeCategory: keyof typeof CATEGORY_OPTIONS = 'upper'
   let currentLook = normalizeLook(readSavedLook())
@@ -241,7 +278,8 @@ export function createOnline(city: City, player: Explorer, device: GPUDevice) {
   function receive(m: any) {
     if (m.t === 'full') { status.textContent = 'Thành phố đã đủ người (5/5). Vui lòng thử lại sau.'; enter.disabled = false; solo.style.display = 'none'; ws?.close() }
     else if (m.t === 'welcome') {
-      previewLook(); screen.remove(); stopPreview(); chat.style.display = ''
+      previewLook(); screen.remove(); stopPreview()
+      if (compact) toggle.hidden = chat.style.display !== 'none'; else chat.style.display = ''
       me = { id: m.id, tag: nameTag(city.scene, name.value.trim()) }
       m.players.forEach(addRemote)
     } else if (m.t === 'join') { addRemote(m.p); note(`${m.p.name} đã tham gia thành phố`) }
@@ -273,6 +311,6 @@ export function createOnline(city: City, player: Explorer, device: GPUDevice) {
         r.tag.sprite.position.set(r.pos.x, r.pos.y + 2.35, r.pos.z); r.tag.sprite.visible = !r.hidden
       }
     },
-    dispose() { disposed = true; ws?.close(); leaveAll(); screen.remove(); stopPreview(); chat.remove(); responsive.remove() },
+    dispose() { disposed = true; ws?.close(); leaveAll(); screen.remove(); stopPreview(); chat.remove(); toggle.remove(); responsive.remove(); viewport?.removeEventListener('resize', lift); viewport?.removeEventListener('scroll', lift) },
   }
 }
