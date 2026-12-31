@@ -16,7 +16,7 @@ const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg))
 const others = (ws, msg) => players.forEach((_, other) => other !== ws && send(other, msg))
 const clean = (text, max) => String(text ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max)
 const num = (v, max) => Number.isFinite(v) ? Math.max(-max, Math.min(max, v)) : 0
-const index = (v, n) => Number.isInteger(v) && v >= 0 && v < n ? v : 0
+const index = (v, n, fallback) => Number.isInteger(v) && v >= 0 && v < n ? v : fallback
 
 wss.on('connection', ws => {
   ws.alive = true; ws.lastChat = 0
@@ -28,7 +28,12 @@ wss.on('connection', ws => {
     const me = players.get(ws)
     if (m?.t === 'join' && !me) {
       if (players.size >= MAX_PLAYERS) return send(ws, { t: 'full' })
-      const look = { outfit: index(m.look?.outfit, 4), color: index(m.look?.color, 8), hair: index(m.look?.hair, 5) }
+      const colors = ['black', 'white', 'red', 'blue', 'yellow', 'darkBrown']
+      const look = {}
+      for (const [part, color, style, shade] of [['upper', 'upperColor', 0, 'black'], ['lower', 'lowerColor', 0, 'blue'], ['shoes', 'shoesColor', 5, 'darkBrown'], ['hairstyle', 'hairColor', 0, 'darkBrown']]) {
+        look[part] = index(m.look?.[part], 6, style)
+        look[color] = colors.includes(m.look?.[color]) ? m.look[color] : shade
+      }
       const p = { id: nextId++, name: clean(m.name, 16) || 'Guest', look, x: 0, y: -100, z: 0, yaw: 0, hidden: true }
       send(ws, { t: 'welcome', id: p.id, players: [...players.values()] })
       players.set(ws, p)

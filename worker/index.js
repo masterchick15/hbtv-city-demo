@@ -1,10 +1,10 @@
 // Cloudflare version of server/room.mjs: one Durable Object holds the online room.
 import { DurableObject } from 'cloudflare:workers'
+import { normalizeLook } from '../src/online/looks'
 
 const MAX_PLAYERS = 5
 const clean = (text, max) => String(text ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max)
 const num = (v, max) => Number.isFinite(v) ? Math.max(-max, Math.min(max, v)) : 0
-const index = (v, n) => Number.isInteger(v) && v >= 0 && v < n ? v : 0
 
 export class Room extends DurableObject {
   players = new Map() // socket -> player
@@ -39,7 +39,7 @@ export class Room extends DurableObject {
       const me = this.players.get(ws)
       if (m?.t === 'join' && !me) {
         if (this.players.size >= MAX_PLAYERS) return this.send(ws, { t: 'full' })
-        const look = { outfit: index(m.look?.outfit, 4), color: index(m.look?.color, 8), hair: index(m.look?.hair, 5) }
+        const look = normalizeLook(m.look)
         const p = { id: this.nextId++, name: clean(m.name, 16) || 'Guest', look, x: 0, y: -100, z: 0, yaw: 0, hidden: true }
         this.send(ws, { t: 'welcome', id: p.id, players: [...this.players.values()] })
         this.players.set(ws, p)
