@@ -375,3 +375,8 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+/* Phones and tablets: hide keyboard and mouse instructions. */
+@media (pointer: coarse) {
+  kbd, .key-table, .pc-only, .keyboard-hints > span { display: none !important; }
+  .touch-instructions { display: block; }
+}

@@ -25,10 +25,10 @@ const keys = [
 ]
 export function HelpPanel({ close }: Close) {
   return <Dialog title="Điều khiển" close={close} icon={<Gamepad2/>}>
-    <p>Khám phá thành phố bằng cách đi bộ hoặc lái xe. Đến gần xe thể thao hoặc SUV đang đỗ và nhấn <b>E</b> / <b>F</b>, hoặc nhấn <b>V</b> ở bất kỳ đâu để gọi xe.</p>
+    <p className="pc-only">Khám phá thành phố bằng cách đi bộ hoặc lái xe. Đến gần xe thể thao hoặc SUV đang đỗ và nhấn <b>E</b> / <b>F</b>, hoặc nhấn <b>V</b> ở bất kỳ đâu để gọi xe.</p>
     <div className="key-table">{keys.map(([key,action]) => <div key={key}><span>{key}</span><kbd>{action}</kbd></div>)}</div>
-    <p>Khi đang lái xe, nhấn <b>C</b> để chuyển giữa góc nhìn bám đuổi, buồng lái và trên không; giữ <b>Space</b> khi đánh lái để trượt (drift).</p>
-    <p className="touch-instructions">Trên màn hình cảm ứng, dùng cần điều khiển bên trái để lái/tăng tốc và kéo màn hình để quan sát xung quanh.</p>
+    <p className="pc-only">Khi đang lái xe, nhấn <b>C</b> để chuyển giữa góc nhìn bám đuổi, buồng lái và trên không; giữ <b>Space</b> khi đánh lái để trượt (drift).</p>
+    <p className="touch-instructions">Trên màn hình cảm ứng, dùng cần điều khiển bên trái để đi hoặc lái xe, kéo màn hình để quan sát xung quanh, và chạm vào nút hiện ra để tương tác.</p>
   </Dialog>
 }
 

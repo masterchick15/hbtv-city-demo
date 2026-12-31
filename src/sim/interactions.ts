@@ -1,4 +1,5 @@
 import { districts, railRadius, stations } from '../city/plan'
+import { touch } from '../utils/touch'
 import type { World } from '../city/world'
 import type { Entrance } from '../city/spatial'
 import { stationStatus, trainAt } from './transit'
@@ -46,7 +47,7 @@ export class Interaction {
       if (p.car && Math.abs(p.car.speed) < 3.2) {
         return {
           label: `Xuống xe ${p.car.spec.model}`,
-          description: 'WASD Lái xe  /  Space Drift  /  C Buồng lái  /  L Đèn pha',
+          description: touch ? '' : 'WASD Lái xe  /  Space Drift  /  C Buồng lái  /  L Đèn pha',
           invoke: () => { p.exitCar() },
         }
       }
@@ -86,7 +87,7 @@ export class Interaction {
     if (car && carDist < itemDist) {
       return {
         label: `Lái xe ${car.spec.model}`,
-        description: 'Xe GT sơn bóng  /  WASD Lái xe  •  Space Drift  •  C Buồng lái',
+        description: touch ? 'Xe GT sơn bóng' : 'Xe GT sơn bóng  /  WASD Lái xe  •  Space Drift  •  C Buồng lái',
         invoke: () => {
           p.enterCar(car)
           this.say(`${car.spec.model}  •  Nhấn C để xem buồng lái, Space để drift`, t)

@@ -1,4 +1,5 @@
 import { createOnline } from '../online/online'
+import { touch } from '../utils/touch'
 import { createNewYear } from '../events/newYear'
 import { type CameraMode, type Pose, type Settings } from '../city/plan'
 import type { Entrance } from '../city/spatial'
@@ -147,7 +148,7 @@ export function startGame(
   function toggleDrive() {
     if (!player || !actions) return
     const car = player.quickDrive()
-    if (car) actions.say(`${car.spec.model}  •  WASD Lái xe, Space Drift`, t)
+    if (car) actions.say(touch ? car.spec.model : `${car.spec.model}  •  WASD Lái xe, Space Drift`, t)
     report = 0
   }
 
@@ -164,7 +165,7 @@ export function startGame(
         const near = world.vehicles.nearest(player.position.x, player.position.z, 8.5)
         if (near) {
           player.enterCar(near)
-          actions.say(`${near.spec.model}  •  WASD Lái xe, Space Drift`, t)
+          actions.say(touch ? near.spec.model : `${near.spec.model}  •  WASD Lái xe, Space Drift`, t)
         } else {
           toggleDrive()
         }
@@ -214,7 +215,7 @@ export function startGame(
       player.changeView(mode)
       if (driveImmediate) {
         const car = player.quickDrive()
-        if (car) actions.say(`${car.spec.model}  •  WASD Lái xe, Space Drift`, 0)
+        if (car) actions.say(touch ? car.spec.model : `${car.spec.model}  •  WASD Lái xe, Space Drift`, 0)
       }
       window.addEventListener('resize', resize)
       callbacks.load('Compiling PBR shaders & GTAO')
