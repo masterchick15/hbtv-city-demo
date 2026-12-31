@@ -3,8 +3,10 @@ import { City, ink, porcelain, silver, warm } from '../city/geometry'
 import { clamp, districtAt, fraction, polar, railHeight, railRadius, roads, stations, type Point } from '../city/plan'
 import { measure } from '../city/roads'
 import { MobileBatch } from './mobile'
+import { limbShape, torsoShape, headShape } from './npcMeshes'
+import { gesture, type Gesture, type Social } from '../events/poses'
 import { dwell, stationStatus } from './transit'
-import { makeTrafficVariant, type TrafficVariant } from './vehicles'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const jackets = [
   [0x162237, 0xbbada0, 0x465267, 0x925d5a], [0xec5149, 0x388be3, 0xe2dfec, 0xe4ad3c],
@@ -12,6 +14,10 @@ const jackets = [
   [0x637779, 0x272839, 0x81afa7, 0xa06133], [0x992e65, 0xecccda, 0x35355a, 0x9158b3],
   [0x24405b, 0xa2c7dc, 0xe1dfce, 0x252b38],
 ]
+// NPC bodywork: red, blue, black, yellow, white, dark brown.
+const npcColors = [0xb3141c, 0x1747a6, 0x14161b, 0xe8b10e, 0xe9e9e6, 0x3f2416]
+// Kenney Car Kit (CC0). Nose at +Z, wheels are separate nodes, body material is `paint`.
+const npcModels = ['sedan', 'sedan-sports', 'suv-luxury', 'hatchback-sports']
 const skins = [0xdc996c, 0xf2c399, 0x9b5f43, 0x7f4935, 0xc89269]
 const plazas: [number, Point, Point, number][] = [
   [0, [-23, 71], [-23, 177], 12], [0, [23, 171], [23, 66], 13], [0, [-38, 64], [41, 64], 9],
@@ -25,6 +31,7 @@ const plazas: [number, Point, Point, number][] = [
   [6, [-358, -228], [-251, -228], 12], [6, [-221, -299], [-339, -299], 7], [6, [-319, -131], [-246, -131], 6],
 ]
 type Walker = { a: Point; b: Point; district: number; id: number; phase: number; speed: number }
+export type EventPedestrian = { x: number; y: number; z: number; yaw: number; dancer: boolean } & Social
 
 export class Population {
   private walkers: Walker[] = []
@@ -32,21 +39,21 @@ export class Population {
   private heads: MobileBatch
   private shirts: MobileBatch
   private shadows: MobileBatch
+  private phones: MobileBatch
+  private glows: MobileBatch
+  private eventPeople: EventPedestrian[] = []
+  private eventClock = -Infinity
   private range = 180
   private view = new T.Vector3()
   constructor(c: City) {
-    const capsuleLimb = new T.CapsuleGeometry(.32, .36, 4, 10)
-    capsuleLimb.scale(1.56, 1, 1.56)
-    const torsoShape = new T.LatheGeometry([[0,-.5],[.37,-.47],[.33,-.18],[.42,.16],[.5,.33],[.42,.44],[.15,.5],[0,.5]].map(([x, y]) => new T.Vector2(x, y)), 14)
-    const headShape = new T.SphereGeometry(.5, 16, 12)
-
-    this.limbs = new MobileBatch(c, 8000, 'stone', capsuleLimb)
-    this.heads = new MobileBatch(c, 5200, 'stone', headShape)
-    this.shirts = new MobileBatch(c, 1900, 'stone', torsoShape)
-    this.shadows = new MobileBatch(c, 614, 'shade', new T.PlaneGeometry().rotateX(-Math.PI / 2))
-    c.onDispose(() => {
-      capsuleLimb.dispose(); torsoShape.dispose(); headShape.dispose()
-    })
+    const limb = limbShape(), torso = torsoShape(), head = headShape(), box = new T.BoxGeometry()
+    this.limbs = new MobileBatch(c, 80000, 'stone', limb)
+    this.heads = new MobileBatch(c, 60000, 'stone', head)
+    this.shirts = new MobileBatch(c, 30000, 'stone', torso)
+    this.shadows = new MobileBatch(c, 7000, 'shade', new T.PlaneGeometry().rotateX(-Math.PI / 2))
+    this.phones = new MobileBatch(c, 6000, 'stone', box)
+    this.glows = new MobileBatch(c, 6000, 'light', box)
+    c.onDispose(() => { limb.dispose(); torso.dispose(); head.dispose(); box.dispose() })
     const r = c.random
     const add = (a: Point, b: Point, district: number) => {
       const n = this.walkers.length
@@ -74,9 +81,9 @@ export class Population {
     }
   }
 
-  private person(x: number, y: number, z: number, yaw: number, step: number, district: number, id: number) {
+  private person(x: number, y: number, z: number, yaw: number, step: number, district: number, id: number, act?: Gesture, forceVisible = false) {
     const dist = (x - this.view.x) ** 2 + (z - this.view.z) ** 2 + (y - this.view.y) ** 2
-    if (dist > this.range * this.range) return
+    if (!forceVisible && dist > this.range * this.range) return
     const color = jackets[district][id % 4], skin = skins[id % skins.length]
     const size = .9 + (id % 9) * .024, woman = id % 2 === 0
     const pants = [0x2a3242, 0x8b7d69, 0x1c1d22, 0x46607f, 0x5b5148][(id * 3) % 5]
@@ -104,11 +111,27 @@ export class Population {
       const swing = step * s * .48
       const knee = seg(.095 * s, Y(.9), 0, swing, .42 * size, .15, skirt ? skin : pants)
       const ankle = seg(.095 * s, knee[0], knee[1], swing - Math.max(0, -step * s) * .75, .42 * size, .115, skirt ? skin : pants)
-      const elbow = seg((woman ? .225 : .265) * s, Y(1.42), 0, -swing * .85, .29 * size, .1, color)
-      const hand = seg((woman ? .24 : .28) * s, elbow[0], elbow[1], -swing * .85 + .28, .27 * size, .08, style === 1 ? color : skin)
+      const a = -swing * .85
+      const [upper, fore] = act ? (s < 0 ? act.l : act.r) : [[.05, -Math.cos(a), Math.sin(a)], [0, -Math.cos(a + .28), Math.sin(a + .28)]]
+      // Fixed bone lengths: the pose only supplies directions, so arms never stretch.
+      const bone = (from: number[], dir: number[], len: number, w: number, tint: number) => {
+        const n = Math.hypot(dir[0], dir[1], dir[2]) || 1, dx = s * dir[0] / n, dy = dir[1] / n, dz = dir[2] / n
+        const to = [from[0] + dx * len, from[1] + dy * len, from[2] + dz * len]
+        this.limbs.add((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2, w, len * 1.14, w, tint, Math.atan2(-dz, -dy), Math.asin(dx))
+        return to
+      }
+      const elbow = bone([(woman ? .215 : .255) * s, Y(1.42), 0], upper, .29 * size, .11, color)
+      const hand = bone(elbow, fore, .27 * size, .085, style === 1 ? color : skin)
+      this.heads.add(hand[0], hand[1], hand[2], .065, .095, .075, skin)
+      if (act?.phone && s > 0) {
+        const selfie = act.phone === 'selfie'
+        const px = selfie ? hand[0] : 0, py = hand[1] + .06, pz = hand[2] + .03
+        this.phones.add(px, py, pz, selfie ? .085 : .17, selfie ? .16 : .09, .015, ink)
+        this.glows.add(px, py, pz - .01, selfie ? .07 : .15, selfie ? .14 : .07, .004, 0x9fd4ff)
+        if (act.flash) this.glows.add(px, py + .05, pz + (selfie ? -.03 : .03), .09, .09, .01, 0xffffff)
+      }
       if (!close) continue
       this.limbs.add(.095 * s, ankle[0] - .015, ankle[1] + .055, .125, .09, .26, woman ? 0xd9d2c4 : ink)
-      this.heads.add((woman ? .24 : .28) * s, hand[0] - .03, hand[1], .07, .1, .08, skin)
       this.heads.add(.045 * s, Y(1.675), .116, .032, .02, .018, 0x1a1412)
       this.limbs.add(.047 * s, Y(1.708), .113, .058, .012, .016, hair)
       this.heads.add(.105 * s, Y(1.66), 0, .035, .065, .045, skin)
@@ -116,12 +139,18 @@ export class Population {
     if (close) {
       this.shadows.add(0, .025, 0, .95, 1, .72, 0x151926)
       this.heads.add(0, Y(1.645), .122, .036, .06, .045, skin)
-      this.limbs.add(0, Y(1.6), .11, .07, .016, .018, 0x8c4a45)
+      this.limbs.add(0, Y(1.6), .11, .07, act?.talking && Math.sin(performance.now() * .018 + id) > 0 ? .038 : .016, .018, 0x8c4a45)
       if (id % 5 === 0) this.shirts.add(0, Y(1.18), -.2, .3, .38 * size, .17, 0x2b3140)
       else if (id % 7 === 0) this.shirts.add(.31, Y(.78), 0, .12, .24, .28, 0x7a4a2c)
       if (id % 6 === 0) this.limbs.add(0, Y(1.678), .128, .17, .024, .012, ink)
       if (district === 1) this.shirts.add(0, Y(1.08), 0, woman ? .39 : .47, .09, .28, porcelain)
     }
+  }
+
+  /** Supply event pedestrians to the SAME character builder and MobileBatch buffers as normal city NPCs. */
+  setEventCrowd(people: EventPedestrian[], clock = -Infinity) {
+    this.eventClock = clock
+    this.eventPeople = people
   }
 
   update(t: number, camera: T.Vector3, eco: boolean) {
@@ -153,152 +182,169 @@ export class Population {
         this.person(x, railHeight, z, -angle + (boarding ? 0 : Math.PI), u > 0 && u < 1 ? Math.sin(t * 9) : 0, i, j)
       }
     }
-    this.limbs.flush(); this.heads.flush(); this.shirts.flush(); this.shadows.flush()
+    // Event pedestrians use the same person() geometry/material builder as
+    // everyday NPCs. They are all rendered at every event step: no distance
+    // culling, nearest-NPC cap or deferred/lazy spawn for the celebration.
+    for (let index = 0; index < this.eventPeople.length; index++) {
+      const person = this.eventPeople[index]
+      const eventId = 10000 + index
+      const act = gesture(person, t, this.eventClock, eventId)
+      this.person(person.x, person.y + act.lift, person.z, person.yaw, 0, districtAt(person.x, person.z), eventId, act, true)
+    }
+
+    this.limbs.flush(); this.heads.flush(); this.shirts.flush(); this.shadows.flush(); this.phones.flush(); this.glows.flush()
   }
 }
 
+
 export class Traffic {
-  private chassis: MobileBatch[] = []
-  private cabins: MobileBatch[] = []
-  private tires: MobileBatch
-  private rims: MobileBatch
-  private lamps: MobileBatch
-  private beams: MobileBatch
-  private shadows: MobileBatch
-  // Right-hand traffic (keep right, as in the USA & Vietnam).
   private routes = [0, 1, 9, 10, 14, 15].filter(idx => roads[idx]).map(idx => ({
     ...measure(roads[idx]),
     closed: roads[idx].closed,
-    // Keep the AI cars centred inside their own travel lane, clear of the painted lines.
     lane: idx === 0 ? 4.35 : Math.min(4.35, Math.max(2.05, roads[idx].width * .27)),
   }))
-  private variants: ReturnType<typeof makeTrafficVariant>[] = []
-  private cars = Array.from({ length: 116 }, (_, i) => ({
-    distance: (i + .29) / 116,
-    road: i < 84 ? (i % 3 ? 1 : 0) : 2 + (i % 4),
-    // side +1 offsets to the LEFT of the path, side -1 to the RIGHT.
+  private cars = Array.from({ length: 72 }, (_, i) => ({
+    distance: (i + .29) / 72,
+    road: i < 52 ? (i % 3 ? 1 : 0) : 2 + (i % 4),
     side: i % 2 ? 1 : -1,
-    variant: i % 4,
+    variant: i % 5 === 0 ? 1 : 0,
+    model: Math.floor(Math.random() * npcModels.length),
+    wheels: [] as T.Object3D[],
+    wheelRadius: .5,
     spin: 0,
     speed: 0,
     yaw: 0,
+    paint: npcColors[Math.floor(Math.random() * npcColors.length)],
+    group: null as T.Group | null,
+    radius: 2.45,
   }))
-  private laneIndex = new Map<string, number[]>()
-  constructor(c: City) {
-    const variantKeys: TrafficVariant[] = ['sedan', 'hatch', 'suv', 'van']
-    for (const key of variantKeys) {
-      const v = makeTrafficVariant(key)
-      this.variants.push(v)
-      this.chassis.push(new MobileBatch(c, 46, 'carPaint', v.body))
-      this.cabins.push(new MobileBatch(c, 46, 'glass', v.cabin))
-    }
+  // One paint material per colour, shared by all cars that use it.
+  private paints = new Map<number, T.Material>()
+  private loader = new GLTFLoader()
 
-    const tireGeo = new T.CylinderGeometry(1, 1, .255, 18).rotateZ(Math.PI / 2)
-    const rimGeo = new T.CylinderGeometry(.66, .66, .262, 14).rotateZ(Math.PI / 2)
-    const planeGeo = new T.PlaneGeometry().rotateX(-Math.PI / 2)
-    this.tires = new MobileBatch(c, 560, 'rubber', tireGeo)
-    this.rims = new MobileBatch(c, 560, 'metal', rimGeo)
-    this.lamps = new MobileBatch(c, 460, 'light')
-    this.beams = new MobileBatch(c, 132, 'halo', planeGeo)
-    this.shadows = new MobileBatch(c, 132, 'shade', planeGeo)
-
-    // Pre-bucket every car into its (road, side) lane so they can follow one another.
-    this.cars.forEach((car, i) => {
-      const key = `${car.road}:${car.side}`
-      if (!this.laneIndex.has(key)) this.laneIndex.set(key, [])
-      this.laneIndex.get(key)!.push(i)
+  constructor(private city: City) {
+    const paths = npcModels.map(name => `/models/vehicles/npc/${name}.glb`)
+    void Promise.all(paths.map(path => this.loader.loadAsync(path))).then(results => {
+      this.cars.forEach((car, index) => {
+        const model = results[car.model].scene.clone(true)
+        model.traverse(object => {
+          if (object.name.startsWith('wheel-') && object.name !== 'wheel-back') car.wheels.push(object)
+          if (!(object instanceof T.Mesh)) return
+          const source = object.material as T.MeshStandardMaterial
+          if (source.name === 'paint') {
+            let material = this.paints.get(car.paint)
+            if (!material) {
+              const painted = source.clone()
+              painted.color.set(car.paint)
+              this.paints.set(car.paint, material = painted)
+            }
+            object.material = material
+          }
+          object.castShadow = true
+          object.receiveShadow = true
+        })
+        const bounds = new T.Box3().setFromObject(model)
+        const size = bounds.getSize(new T.Vector3())
+        const fit = Math.min(4.6 / size.z, 2.2 / size.x)
+        model.scale.setScalar(fit)
+        model.position.set(0, -bounds.min.y * fit + .052, 0)
+        car.wheelRadius = .3 * fit // kit wheels are 0.6 units across
+        const group = new T.Group()
+        group.name = `HBTV-NPC-${npcModels[car.model]}-${index}`
+        group.add(model)
+        this.city.scene.add(group)
+        car.group = group
+      })
+      console.info('[Traffic GLB] Loaded NPC fleet', { count: this.cars.length })
+    }).catch(error => {
+      console.error('[Traffic GLB] Could not load NPC car assets', error)
     })
-
-    c.onDispose(() => {
-      this.variants.forEach(v => { v.body.dispose(); v.cabin.dispose() })
-      tireGeo.dispose(); rimGeo.dispose(); planeGeo.dispose()
+    this.city.onDispose(() => {
+      this.cars.forEach(car => { if (car.group) this.city.scene.remove(car.group) })
+      this.paints.forEach(material => material.dispose())
     })
   }
 
   update(dt: number, x: number, z: number) {
-    // Resolve the cruise speed of each car, respecting the vehicle ahead in the same lane.
     const resolved = new Map<number, number>()
-    for (const [, members] of this.laneIndex) {
+    // Lanes are regrouped every frame because cars change sides at the end of open roads.
+    const lanes = new Map<string, number[]>()
+    this.cars.forEach((car, i) => {
+      const key = `${car.road % this.routes.length}:${car.side}`
+      if (!lanes.has(key)) lanes.set(key, [])
+      lanes.get(key)!.push(i)
+    })
+    for (const [, members] of lanes) {
       if (members.length < 2) {
         members.forEach(i => resolved.set(i, 12.4))
         continue
       }
-      const ordered = [...members].sort((a, b) => this.cars[a].distance - this.cars[b].distance)
+      // Sort in the direction of travel, so "ahead" really is the car in front.
+      const direction = this.cars[members[0]].side < 0 ? 1 : -1
+      const ordered = [...members].sort((a, b) => (this.cars[a].distance - this.cars[b].distance) * direction)
       ordered.forEach((idx, pos) => {
         const ahead = ordered[(pos + 1) % ordered.length]
         const car = this.cars[idx], front = this.cars[ahead]
-        const gap = fraction(front.distance - car.distance) * this.routes[car.road % this.routes.length].length
-        // Realistic safe following distance: slow smoothly as the gap closes.
-        const safe = car.variant === 3 ? 15 : 11.5
+        const gap = fraction((front.distance - car.distance) * direction) * this.routes[car.road % this.routes.length].length
+        const safe = car.variant === 1 ? 15 : 11.5
         resolved.set(idx, gap < 3.2 ? 0 : gap < safe ? Math.max(2.6, 12.4 * (gap - 3.2) / (safe - 3.2)) : 12.4)
       })
     }
-
     this.cars.forEach((car, i) => {
       const path = this.routes[car.road % this.routes.length]
-      const variant = this.variants[car.variant]
-      // RIGHT-HAND TRAFFIC (keep right, as in the USA & Vietnam).
-      // The AI meshes are modelled nose-toward local -Z, so a body with yaw phi points
-      // along (-sin phi, -cos phi). Travelling WITH the path therefore needs yaw = pathYaw + PI,
-      // and it sits on the path's right (side -1). Travelling AGAINST the path needs
-      // yaw = pathYaw and sits on the path's left (side +1) - which is that car's own right.
-      // Both cases therefore place the centreline on the car's LEFT: exact keep-right driving.
-      const travellingForward = car.side < 0
+      const forward = car.side < 0
       const p = path.at(car.distance * path.length, car.side * path.lane)
-      const yaw = p.yaw + (travellingForward ? Math.PI : 0)
-      car.yaw = yaw
-      const distToPlayer = Math.hypot(x - p.x, z - p.z)
-      const braking = distToPlayer < 6.6
-      const cruise = braking ? 0 : (resolved.get(i) ?? 12.4) * (car.road === 1 ? 1.09 : 1)
+      car.yaw = p.yaw + (forward ? Math.PI : 0)
+      const dist = Math.hypot(x - p.x, z - p.z)
+      const cruise = dist < 6.6 ? 0 : (resolved.get(i) ?? 12.4) * (car.road === 1 ? 1.09 : 1)
       car.speed = T.MathUtils.damp(car.speed, cruise, 5.5, dt)
       if (Math.abs(car.speed) > .12) {
-        const nextDist = car.distance + (travellingForward ? 1 : -1) * dt * Math.abs(car.speed) / path.length
-        if (!path.closed && (nextDist > .94 || nextDist < .06)) {
+        const next = car.distance + (forward ? 1 : -1) * dt * car.speed / path.length
+        if (!path.closed && (forward ? next > .94 : next < .06)) {
           car.side *= -1
-          car.distance = clamp(nextDist > .94 ? .935 : .065, .065, .935)
-        } else {
-          car.distance = fraction(nextDist)
-        }
-        car.spin += (Math.abs(car.speed) * dt) / variant.wheelR
+          car.distance = clamp(next > .94 ? .935 : .065, .065, .935)
+        } else car.distance = fraction(next)
+        car.spin += car.speed * dt / car.wheelRadius
       }
       const pos = path.at(car.distance * path.length, car.side * path.lane)
-      for (const batch of [this.chassis[car.variant], this.cabins[car.variant], this.tires, this.rims, this.lamps, this.beams, this.shadows]) {
-        batch.origin(pos.x, .052, pos.z, car.yaw)
+      if (car.group) {
+        car.group.position.set(pos.x, 0, pos.z)
+        // Point the +Z nose along the direction of travel.
+        car.group.rotation.y = pos.yaw + (car.side < 0 ? 0 : Math.PI)
+        for (const wheel of car.wheels) wheel.rotation.x = car.spin
       }
-      const wheelR = variant.wheelR
-      for (const sx of [-variant.wheelX, variant.wheelX]) {
-        for (const sz of variant.wheelZ) {
-          this.tires.add(sx, wheelR, sz, wheelR, wheelR, wheelR, 0x15181e, car.spin)
-          this.rims.add(sx, wheelR, sz, wheelR * .66, wheelR * .66, wheelR * .66, silver, car.spin)
-        }
-        // Headlamps sit at the nose (local -Z); the tail bar sits at the rear (local +Z).
-        this.lamps.add(sx * .58, .5 * variant.height, -2.02, .34, .075, .08, warm)
-      }
-      this.lamps.add(0, .68 * variant.height, 2.06, 1.36, .07, .08, braking ? 0xff3b30 : 0xa5161a)
-      this.beams.add(0, .03, -5.6, 3.6, 1, 8.4, 0xffe8c2)
-      this.shadows.add(0, .016, 0, 3.6, 1, 6.9, 0x05080f)
     })
+  }
 
-    // Draw the mixed fleet: each variant batch carries its own sculpted silhouette.
-    const paintOf = (i: number) => {
-      const palette = [0xe8dfd0, 0xb8c4d0, 0x223854, 0x101824, 0xa81f24, 0xe89c2c, 0x232730, 0x1f729c, 0xd85842, 0x246b56, 0xf2f4f8, 0x3c3f45]
-      return palette[i % palette.length]
+  // Called after player vehicle integration. NPC traffic is treated as a solid
+  // oriented-vehicle footprint rather than a visual-only object.
+  resolvePlayerCollision(car: { x: number; z: number; vx: number; vz: number; yaw: number; speed: number; syncTransform: (isPlayerCar?: boolean) => void }) {
+    let hit = false
+    for (const npc of this.cars) {
+      const path = this.routes[npc.road % this.routes.length]
+      const pos = path.at(npc.distance * path.length, npc.side * path.lane)
+      const dx = car.x - pos.x, dz = car.z - pos.z
+      const distance = Math.hypot(dx, dz)
+      const minDistance = npc.variant === 1 ? 3.0 : 2.75
+      if (distance < minDistance && distance > .001) {
+        const nx = dx / distance, nz = dz / distance
+        const push = (minDistance - distance) + .025
+        car.x += nx * push
+        car.z += nz * push
+        const closing = car.vx * nx + car.vz * nz
+        if (closing < 0) {
+          car.vx -= nx * closing * 1.45
+          car.vz -= nz * closing * 1.45
+        }
+        car.vx *= .72
+        car.vz *= .72
+        hit = true
+      }
     }
-    for (let v = 0; v < this.variants.length; v++) {
-      const bodyBatch = this.chassis[v], cabinBatch = this.cabins[v]
-      this.cars.forEach((car, i) => {
-        if (car.variant !== v) return
-        const path = this.routes[car.road % this.routes.length]
-        const pos = path.at(car.distance * path.length, car.side * path.lane)
-        bodyBatch.origin(pos.x, .052, pos.z, car.yaw)
-        cabinBatch.origin(pos.x, .052, pos.z, car.yaw)
-        bodyBatch.add(0, 0, 0, 1, 1, 1, paintOf(i))
-        cabinBatch.add(0, 0, 0, 1, 1, 1, 0x142436)
-      })
-      bodyBatch.flush(); cabinBatch.flush()
+    if (hit) {
+      car.speed = Math.hypot(car.vx, car.vz) * Math.sign(car.speed || 1)
+      car.syncTransform(true)
     }
-
-    this.tires.flush(); this.rims.flush(); this.lamps.flush()
-    this.beams.flush(); this.shadows.flush()
   }
 }
+

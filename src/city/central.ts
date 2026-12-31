@@ -1,8 +1,11 @@
+import { billboards } from './billboards'
+import { holiday } from './holiday'
 import { antenna, building, entrance } from './architecture'
 import { champagne, City, ellipse, footprint, golden, ink, porcelain, silver, warm, type V } from './geometry'
 import { bench, cafe, fountain, garden, lawn, palm, planter, streetlight } from './landscape'
 import { TAU } from './plan'
 import { stadium } from './stadium'
+import { createStorefront, boulevardStores } from './storefronts'
 
 function grandMall(c: City) {
   const podium = (size: number) => footprint(0, -17, 167 + size * 2, 130 + size * 2, 36, 0, 10)
@@ -77,43 +80,19 @@ function tower(c: City) {
 }
 
 function boulevard(c: City) {
-  // Real-world tenant concept for the 01 Central District Shopping Boulevard.
-  // REAL BRAND LOGO PLACEHOLDER: manually replace each generated text sign with
-  // the official logo artwork when you add the image assets. Keep the tenant
-  // names and storefront geometry; logo placement belongs on each facade.
-  const tenants = [
-    [
-      { name: 'Starbucks', accent: 0x00754a },
-      { name: 'Pizza 4P’s', accent: 0xe8e1d5 },
-      { name: 'McDonald’s', accent: 0xffbc0d },
-      { name: '7-Eleven', accent: 0x008b45 },
-      { name: 'MINISO', accent: 0xe60012 },
-      { name: 'Nike', accent: 0x111111 },
-    ],
-    [
-      { name: 'Highlands Coffee', accent: 0xc8102e },
-      { name: 'KFC', accent: 0xe4002b },
-      { name: 'Circle K', accent: 0xed1c24 },
-      { name: 'LEGO Store', accent: 0xd01012 },
-      { name: 'Apple Store', accent: 0x171717 },
-      { name: 'Samsung', accent: 0x1428a0 },
-    ],
-  ] as const
+  // The same 12 retail lots are retained, but each tenant now has a dedicated
+  // archetype, facade language and interior fit-out instead of a generic block.
+  for (const store of boulevardStores) {
+    createStorefront(c, store)
+    const s = store.x < 0 ? -1 : 1
+    const z = store.z
+    palm(c, 31 * s, z, 8 + (Math.round(z) % 2))
+    bench(c, 31 * s, z + 3.9, -s * Math.PI / 2)
+    streetlight(c, 26 * s, z + 7.8, 5.7)
+    if (store.archetype.includes('cafe')) cafe(c, 36 * s, z + 6, store.palette.accent)
+    c.flat(25 * s, .062, z, .28, 16, golden, 'metal')
+  }
   for (const s of [-1, 1]) {
-    for (let j = 0; j < 6; j++) {
-      const z = 77 + j * 16.1
-      const tenant = tenants[s < 0 ? 0 : 1][j]
-      // REAL BRAND LOGO PLACEHOLDER — add the official tenant logo image here
-      // (Starbucks, Pizza 4P's, McDonald's, 7-Eleven, MINISO, Nike, Highlands,
-      // KFC, Circle K, LEGO, Apple, Samsung); do not replace with invented art.
-      building(c, tenant.name, s * 56, z, 16, 24, 11 + (j % 3) * 2.6,
-        { style: 'shop', r: .35, yaw: -s * Math.PI / 2, accent: tenant.accent, trim: j % 3 ? ink : silver })
-      palm(c, 31 * s, z, 8 + (j % 2))
-      bench(c, 31 * s, z + 3.9, -s * Math.PI / 2)
-      streetlight(c, 26 * s, z + 7.8, 5.7)
-      if (j % 2 === 0) cafe(c, 36 * s, z + 6, j ? porcelain : 0xcd7158)
-      c.flat(25 * s, .062, z, .28, 16, golden, 'metal')
-    }
     garden(c, s * 83, 112, 21, 86, 16)
     for (let i = 0; i < 7; i++) {
       const z = 69 + i * 16.1
@@ -125,9 +104,7 @@ function boulevard(c: City) {
       palm(c, s * 15, 139 + j * 11, 8.7)
       bench(c, s * 7, 139 + j * 11, -s * Math.PI / 2)
     }
-    for (let j = 0; j < 5; j++) {
-      c.flat(s * 10, .058, 57 + j * 4, 19.97, .34, 0x928579, 'metal')
-    }
+    for (let j = 0; j < 5; j++) c.flat(s * 10, .058, 57 + j * 4, 19.97, .34, 0x928579, 'metal')
     planter(c, s * 24, 63, 10, 3)
     planter(c, s * 27, 129, 6, 3)
     for (const z of [73, 123]) {
@@ -142,7 +119,7 @@ function boulevard(c: City) {
 }
 
 export function constructCentral(c: City) {
-  grandMall(c); tower(c); boulevard(c)
+  grandMall(c); tower(c); boulevard(c); billboards(c); holiday(c)
   building(c, 'HBTV Headquarters', -149, -15, 53, 54, 109, { r: 12, trim: golden, variant: 2 })
   antenna(c, -149, 96, -15, 32)
   building(c, 'Executive Offices', 149, -18, 51, 53, 84, { r: 16, trim: golden, variant: 0 })

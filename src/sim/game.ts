@@ -1,3 +1,5 @@
+import { createOnline } from '../online/online'
+import { createNewYear } from '../events/newYear'
 import { type CameraMode, type Pose, type Settings } from '../city/plan'
 import type { Entrance } from '../city/spatial'
 import { constructWorld, type World } from '../city/world'
@@ -53,6 +55,9 @@ export function startGame(
   let gpu: GPUView | undefined, world: World | undefined, lighting: Environment | undefined
   let controls: Controls | undefined, actions: Interaction | undefined, player: Explorer | undefined
   let settings = initial
+  let newYear: ReturnType<typeof createNewYear> | undefined
+  let online: ReturnType<typeof createOnline> | undefined
+  const light = () => lighting?.set(newYear?.active ? { ...settings, period: 'night' } : settings)
   let objectCount = 0
 
   function frame() {
@@ -65,8 +70,13 @@ export function startGame(
     player.update(dt, t, controls)
     actions.refresh(t)
     world.animate(t, dt)
+    newYear ??= createNewYear(world.city.scene, world.city.map, () => queueMicrotask(light))
+    newYear.update(dt, player.camera)
+    online ??= createOnline(world.city, player, gpu.device)
+    online.update(dt)
     world.vehicles.updateEffects(dt, player.car, player.mode === 'First person' && !player.aerial)
     world.metro.update(t, player.train, player.mode === 'First person')
+    world.crowd.setEventCrowd(newYear.active ? newYear.people : [], newYear.seconds)
     world.crowd.update(t, player.camera.position, settings.quality === 'Eco')
 
     const { x, y, z } = player.position
@@ -221,6 +231,8 @@ export function startGame(
     disposed = true
     cancelAnimationFrame(request)
     window.removeEventListener('resize', resize)
+    newYear?.dispose()
+    online?.dispose()
     controls?.dispose(); lighting?.dispose(); world?.city.dispose(); gpu?.dispose()
   }
 
@@ -236,6 +248,6 @@ export function startGame(
     handbrake(down: boolean) { if (controls) controls.handbrakeTouch = down },
     camera(view: CameraMode) { player?.changeView(view); report = 0 },
     joystick(dx: number, dz: number) { if (controls) { controls.dx = dx; controls.dz = dz } },
-    configure(next: Settings) { settings = next; lighting?.set(next) },
+    configure(next: Settings) { settings = next; light() },
   }
 }

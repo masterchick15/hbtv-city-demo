@@ -1,3 +1,4 @@
+import { customFor, overlay } from './signs'
 import * as T from 'three/webgpu'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Palette, type Finish, type UVRect } from './materials'
@@ -207,6 +208,11 @@ export class City {
   }
 
   plaque(text: string, x: number, y: number, z: number, w: number, h: number, color = 0xffffff, yaw = 0, photo?: UVRect) {
+    const custom = text && !photo ? customFor(text, x, z).sign : undefined
+    if (custom) {
+      const [px, pz] = offset(x, z, 0, .08, yaw)
+      overlay(this, custom, px, y, pz, w, h, yaw, 'contain')
+    }
     const left = offset(x, z, -w / 2, 0, yaw), right = offset(x, z, w / 2, 0, yaw)
     this.quad(xyz(left, y - h / 2), xyz(right, y - h / 2), xyz(right, y + h / 2), xyz(left, y + h / 2), color,
       photo ? 'photo' : 'sign', photo ?? this.palette.sign(text))

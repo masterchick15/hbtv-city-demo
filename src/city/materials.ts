@@ -121,19 +121,20 @@ function createRoadMaterial() {
 
   const mat = new T.MeshPhysicalNodeMaterial({
     map: albedo,
-    metalness: .08,
-    clearcoat: .55,
-    reflectivity: .9,
+    metalness: .025,
+    clearcoat: .16,
+    clearcoatRoughness: .24,
+    reflectivity: .42,
   })
   const wetness = uniform(.46)
   const worldUV = positionWorld.xz.mul(.024)
   const dampNoise = mx_fractal_noise_float(vec3(worldUV.x, worldUV.y, float(1.7)), 4, 2.05, .52)
   const puddle = smoothstep(.46, .72, dampNoise).mul(wetness)
   const baseRough = sample(rMap, uv()).r
-  mat.roughnessNode = mix(baseRough, float(.05), puddle)
-  mat.clearcoatNode = mix(float(.08), float(.95), puddle)
-  mat.clearcoatRoughnessNode = mix(float(.42), float(.03), puddle)
-  mat.colorNode = sample(albedo, uv()).rgb.mul(mix(float(1), float(.56), puddle))
+  mat.roughnessNode = mix(baseRough, float(.19), puddle)
+  mat.clearcoatNode = mix(float(.04), float(.42), puddle)
+  mat.clearcoatRoughnessNode = mix(float(.34), float(.14), puddle)
+  mat.colorNode = sample(albedo, uv()).rgb.mul(mix(float(1), float(.84), puddle))
   mat.normalNode = normalMap(sample(norm, uv()), vec2(mix(float(.95), float(.07), puddle)))
   mat.addEventListener('dispose', () => { norm.dispose(); rMap.dispose() })
   return { mat, wetness }
@@ -158,7 +159,7 @@ function createPavementMaterial() {
       const x0 = col * tileW + shift, y0 = row * tileH
       const tone = 128 + Math.floor((rand() - .5) * 22)
       const warmShift = Math.floor((rand() - .4) * 8)
-      const slabRough = .24 + rand() * .22
+      const slabRough = .58 + rand() * .2
       ctx.fillStyle = `rgb(${tone + warmShift},${tone},${tone - warmShift})`
       ctx.fillRect(x0 + 2, y0 + 2, tileW - 3, tileH - 3)
       ctx.fillStyle = 'rgba(255,252,244,.19)'
@@ -188,10 +189,10 @@ function createPavementMaterial() {
   const mat = new T.MeshStandardMaterial({
     map: texture(ctx),
     normalMap: norm,
-    normalScale: new T.Vector2(.72, .72),
+    normalScale: new T.Vector2(.42, .42),
     roughnessMap: rMap,
-    roughness: .92,
-    metalness: .1,
+    roughness: .88,
+    metalness: .025,
   })
   mat.addEventListener('dispose', () => { norm.dispose(); rMap.dispose() })
   return mat
@@ -214,9 +215,9 @@ function createStoneMaterial() {
   }
   const norm = heightToNormal(heights, size, size, 2.1)
   const rMap = scalarMap(rough, size, size)
-  const mat = new T.MeshStandardNodeMaterial({ roughness: .62, metalness: .07 })
+  const mat = new T.MeshStandardNodeMaterial({ roughness: .79, metalness: .025 })
   const wuv = positionWorld.xz.add(positionWorld.y).mul(.18)
-  mat.normalNode = normalMap(sample(norm, wuv), vec2(.44))
+  mat.normalNode = normalMap(sample(norm, wuv), vec2(.30))
   mat.roughnessNode = sample(rMap, wuv).r
   mat.addEventListener('dispose', () => { norm.dispose(); rMap.dispose() })
   return mat
@@ -260,13 +261,13 @@ function createCarPaintMaterial() {
   }
   const flakeMap = dataMap(out, size, size)
   const mat = new T.MeshPhysicalMaterial({
-    roughness: .14,
-    metalness: .82,
+    roughness: .26,
+    metalness: .48,
     normalMap: flakeMap,
     normalScale: new T.Vector2(.14, .14),
     clearcoat: 1,
-    clearcoatRoughness: .022,
-    reflectivity: 1,
+    clearcoatRoughness: .12,
+    reflectivity: .72,
     iridescence: .07,
     iridescenceIOR: 1.35,
   })
@@ -650,10 +651,10 @@ function glazing(shop: boolean, distant = false) {
 
   const mat = new T.MeshPhysicalNodeMaterial({
     emissive: 0xffeede,
-    metalness: shop ? .4 : .7,
-    clearcoat: 1,
-    clearcoatRoughness: .025,
-    reflectivity: 1,
+    metalness: shop ? .12 : .22,
+    clearcoat: .32,
+    clearcoatRoughness: .16,
+    reflectivity: .68,
   })
 
   // True cell-clamped 3D room parallax so interiors shift deep inside each window bay without bleeding across mullions!
@@ -735,7 +736,7 @@ export class Palette {
   m = {
     stone: createStoneMaterial(),
     metal: createMetalMaterial(),
-    glass: new T.MeshPhysicalMaterial({ roughness: .035, metalness: .2, clearcoat: 1, clearcoatRoughness: .02, reflectivity: 1 }),
+    glass: new T.MeshPhysicalMaterial({ color: 0xdce8ef, roughness: .16, metalness: .035, clearcoat: .28, clearcoatRoughness: .18, reflectivity: .62, envMapIntensity: 1.15 }),
     carPaint: createCarPaintMaterial(),
     rubber: createRubberMaterial(),
     bark: createBarkMaterial(),

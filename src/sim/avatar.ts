@@ -1,127 +1,223 @@
 import * as T from 'three/webgpu'
-import { golden, ink, porcelain, type City } from '../city/geometry'
+import type { AnimationAction, Material } from 'three'
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
+import type { City } from '../city/geometry'
+import { COLORS, DEFAULT_LOOK, type Look, normalizeLook } from '../online/looks'
+import type { DrivableCar } from './vehicles'
+import { CHARACTER_MODEL_URL } from '../character/config'
 
-// Smooth anatomical third-person player character with capsule limbs & tailored HBTV jacket.
+type CharacterAsset = { scene: T.Group; animations: GLTF['animations'] }
+
+/**
+ * Renders the authored player.glb character.
+ *
+ * The GLB is loaded once, while each player gets a skeleton-safe clone and
+ * private material instances. This prevents one player's outfit edits from
+ * changing every other player in the multiplayer room.
+ */
 export class Avatar {
-  root = new T.Group()
-  private torso = new T.Group()
-  private arms: T.Group[] = []
-  private legs: T.Group[] = []
-  private feet: T.Group[] = []
-  private phase = 0
-  private stride = 0
-  private shadow: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
+  private static assetPromise?: Promise<CharacterAsset>
+  readonly root = new T.Group()
+  private readonly shadow: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
+  private readonly scene: T.Scene
+  private model?: T.Group
+  private mixer?: T.AnimationMixer
+  private readonly actions = new Map<string, AnimationAction>()
+  private activeAction?: AnimationAction
+  private disposed = false
+  private currentLook: Look
+  /** Resolves true when the modular GLB has been loaded and attached. */
+  readonly ready: Promise<boolean>
+  loadError?: Error
 
-  constructor(c: City) {
-    const oval = new T.SphereGeometry(1, 20, 14)
-    const capsule = new T.CapsuleGeometry(.32, .36, 5, 12)
-    capsule.scale(1.56, 1, 1.56) // normalized 1x1x1 bounds with smooth rounded ends
+  constructor(city: City, look: Look = DEFAULT_LOOK) {
+    this.scene = city.scene
+    this.currentLook = look
+    this.shadow = new T.Mesh(
+      new T.PlaneGeometry(1.54, 1.05).rotateX(-Math.PI / 2),
+      city.palette.m.shade.clone(),
+    )
+    this.shadow.material.color.set(0x171923)
+    this.shadow.renderOrder = 2
+    this.scene.add(this.root, this.shadow)
+    this.ready = this.load()
+  }
 
-    const colors = new Map<number, T.MeshStandardMaterial>()
-    const matFor = (color: number, rough = .65, metal = .04) => {
-      const key = color * 100 + Math.round(rough * 100)
-      if (!colors.has(key)) colors.set(key, new T.MeshStandardMaterial({ color, roughness: rough, metalness: metal }))
-      return colors.get(key)!
+  private static loadAsset() {
+    Avatar.assetPromise ??= new GLTFLoader().loadAsync(CHARACTER_MODEL_URL)
+      .then(gltf => ({ scene: gltf.scene, animations: gltf.animations }))
+    return Avatar.assetPromise
+  }
+
+  private async load(): Promise<boolean> {
+    try {
+      const asset = await Avatar.loadAsset()
+      if (this.disposed) return
+
+      const model = cloneSkeleton(asset.scene) as T.Group
+      const bounds = new T.Box3().setFromObject(model)
+      const size = bounds.getSize(new T.Vector3())
+      if (size.y <= 0) throw new Error('male-character-modular.glb has invalid character bounds')
+
+      // Normalize the imported asset to the city's 1.82 m character scale.
+      model.scale.setScalar(1.82 / size.y)
+      // The authored GLB faces +Z, while HBTV's movement/camera convention
+      // treats -Z as forward. Rotate the imported model, not the gameplay yaw,
+      // so movement direction and network yaw remain consistent.
+      model.rotation.y = Math.PI
+      const normalizedBounds = new T.Box3().setFromObject(model)
+      model.position.y -= normalizedBounds.min.y
+
+      model.traverse(object => {
+        if (!(object instanceof T.Mesh)) return
+        object.castShadow = true
+        object.receiveShadow = true
+        object.frustumCulled = false
+
+        // SkeletonUtils clones bones, but materials are shared by default.
+        // Clone them so each player can have independent clothes and hair colors.
+        const cloneMaterial = (material: Material) => material.clone()
+        if (Array.isArray(object.material)) object.material = object.material.map(cloneMaterial)
+        else object.material = cloneMaterial(object.material)
+      })
+
+      this.root.add(model)
+      this.model = model
+      this.mixer = new T.AnimationMixer(model)
+      for (const clip of asset.animations) {
+        const action = this.mixer.clipAction(clip)
+        if (/^jump/i.test(clip.name)) {
+          action.setLoop(T.LoopOnce, 1)
+          action.clampWhenFinished = true
+        }
+        this.actions.set(clip.name.toLowerCase(), action)
+      }
+      this.applyLook(this.currentLook)
+      this.play('idle', 'stand', 'breath')
+      return true
+    } catch (error) {
+      this.loadError = error instanceof Error ? error : new Error(String(error))
+      console.error(`[PlayerAvatar] Failed to load ${CHARACTER_MODEL_URL}`, error)
+      return false
     }
+  }
 
-    const part = (parent: T.Object3D, geo: T.BufferGeometry, color: number, x: number, y: number, z: number, w: number, h: number, d: number, rough = .65, metal = .04) => {
-      const mesh = new T.Mesh(geo, matFor(color, rough, metal))
-      mesh.scale.set(w, h, d); mesh.position.set(x, y, z)
-      mesh.castShadow = mesh.receiveShadow = true
-      parent.add(mesh); return mesh
+  /** Apply material-based customization to this character instance. */
+  restyle(look: Look) {
+    this.currentLook = look
+    this.applyLook(look)
+  }
+
+  private applyLook(input: Look) {
+    if (!this.model) return
+    const look = normalizeLook(input)
+    const groups = [
+      { prefix: 'Upper_', selected: look.upper },
+      { prefix: 'Lower_', selected: look.lower },
+      { prefix: 'Shoes_', selected: look.shoes },
+      { prefix: 'Hair_', selected: look.hairstyle },
+    ] as const
+    const names = [
+      ['Upper_TShirt', 'Upper_Polo', 'Upper_Hoodie', 'Upper_Bomber', 'Upper_ButtonUp', 'Upper_SportsJersey'],
+      ['Lower_SlimJeans', 'Lower_StraightJeans', 'Lower_FormalTrousers', 'Lower_Cargo', 'Lower_Joggers', 'Lower_Shorts'],
+      ['Shoes_Lifestyle', 'Shoes_Running', 'Shoes_Basketball', 'Shoes_Formal', 'Shoes_Casual', 'Shoes_Boots'],
+      ['Hair_Textured', 'Hair_SidePart', 'Hair_SlickBack', 'Hair_Messy', 'Hair_MediumLayered', 'Hair_CrewCut'],
+    ]
+    groups.forEach((group, category) => names[category].forEach((name, index) => {
+      const node = this.model!.getObjectByName(name)
+      if (node) node.visible = index === group.selected
+    }))
+
+    // Keep the body parts needed by the selected outfit visible.
+    const lowerName = names[1][look.lower]
+    const bodyShins = this.model.getObjectByName('Body_Shins')
+    if (bodyShins) bodyShins.visible = lowerName === 'Lower_Shorts'
+    const scalp = this.model.getObjectByName('Scalp_Base')
+    if (scalp) scalp.visible = look.hairstyle !== 0
+
+    const materialColors: Record<string, number> = {
+      MAT_UPPER: COLORS[look.upperColor], MAT_LOWER: COLORS[look.lowerColor],
+      MAT_SHOES: COLORS[look.shoesColor], MAT_SHOES_GLOSS: COLORS[look.shoesColor],
+      MAT_HAIR: COLORS[look.hairColor],
     }
-    const taper = (parent: T.Object3D, color: number, x: number, y: number, z: number, top: number, base: number, h: number, ratio = 1, rough = .62, metal = .04) =>
-      part(parent, new T.CylinderGeometry(top, base, h, 18), color, x, y, z, 1, 1, ratio, rough, metal)
-    const joint = (parent: T.Group, x: number, y: number) => {
-      const g = new T.Group(); g.position.set(x, y, 0); parent.add(g); return g
-    }
-
-    const skin = 0xb87852, black = 0x161822, suit = 0x1f2433, jeans = 0x223047
-    this.torso.position.y = .93; this.root.add(this.torso)
-    const t = this.torso
-
-    // Pelvis, sculpted torso & jacket collar
-    part(t, oval, jeans, 0, .03, 0, .205, .165, .14, .74)
-    taper(t, suit, 0, .306, 0, .225, .19, .54, .69, .58)
-    part(t, oval, suit, 0, .53, 0, .25, .11, .148, .58)
-    taper(t, black, 0, .045, 0, .2, .19, .079, .73, .45)
-    taper(t, golden, 0, .043, 0, .202, .202, .015, .74, .22, .85)
-    taper(t, skin, 0, .668, 0, .072, .082, .14, 1, .56)
-    taper(t, black, 0, .617, 0, .13, .145, .09, .92, .52)
-
-    // Smooth head, nose, sunglasses & hair
-    part(t, oval, skin, 0, .807, -.018, .118, .156, .122, .54)
-    part(t, oval, 0x201c20, 0, .876, -.003, .13, .118, .144, .78)
-    part(t, oval, 0x201c20, 0, .926, -.062, .126, .078, .125, .78)
-    part(t, oval, 0x201c20, 0, .82, .058, .114, .106, .068, .78)
-    part(t, oval, skin, 0, .794, -.136, .021, .031, .025, .54)
-    part(t, capsule, 0x12151d, 0, .828, -.126, .22, .048, .032, .12, .75)
-    part(t, capsule, golden, 0, .31, -.146, .016, .5, .02, .22, .85)
-
-    // Back HBTV Media City logo
-    const canvas = document.createElement('canvas')
-    canvas.width = 512; canvas.height = 180
-    const g = canvas.getContext('2d')!
-    g.fillStyle = '#ffce6a'; g.textAlign = 'center'; g.font = 'italic 900 145px Arial'; g.fillText('HBTV', 256, 119)
-    g.font = 'bold 38px Arial'; g.fillText('M E D I A   C I T Y', 256, 166)
-    const logo = new T.CanvasTexture(canvas); logo.colorSpace = T.SRGBColorSpace
-    const lettering = new T.Mesh(new T.PlaneGeometry(.338, .12), new T.MeshBasicMaterial({ transparent: true, map: logo }))
-    lettering.position.set(0, .414, .153); t.add(lettering)
-    c.onDispose(() => {
-      logo.dispose()
-      oval.dispose(); capsule.dispose()
-      colors.forEach(m => m.dispose())
+    this.model.traverse(object => {
+      if (!(object instanceof T.Mesh)) return
+      const list = Array.isArray(object.material) ? object.material : [object.material]
+      for (const material of list) {
+        const hex = materialColors[material.name]
+        const color = (material as Material & { color?: T.Color }).color
+        if (hex !== undefined && color) color.setHex(hex)
+      }
     })
+  }
 
-    for (const s of [-1, 1]) {
-      part(t, oval, skin, s * .116, .795, -.002, .028, .046, .026, .54)
-      const arm = joint(t, s * .243, .524)
-      this.arms.push(arm)
-      part(arm, oval, suit, 0, -.042, 0, .096, .12, .098, .58)
-      taper(arm, suit, 0, -.172, 0, .092, .076, .266, 1, .58)
-      taper(arm, golden, 0, -.168, 0, .091, .09, .035, 1, .22, .85)
-      const elbow = joint(arm, 0, -.295)
-      elbow.rotation.x = .34
-      taper(elbow, suit, 0, -.123, 0, .082, .054, .32, 1, .58)
-      taper(elbow, golden, 0, -.256, 0, .063, .062, .028, 1, .22, .85)
-      part(elbow, oval, skin, 0, -.341, -.021, .051, .088, .06, .54)
+  private findAction(...patterns: RegExp[]) {
+    for (const [name, action] of this.actions) if (patterns.some(pattern => pattern.test(name))) return action
+    return undefined
+  }
 
-      const leg = joint(this.root, s * .106, .941)
-      this.legs.push(leg)
-      taper(leg, jeans, 0, -.188, 0, .112, .084, .46, 1.08, .74)
-      const knee = joint(leg, 0, -.402)
-      this.feet.push(knee)
-      part(knee, oval, jeans, 0, 0, 0, .084, .096, .087, .74)
-      taper(knee, jeans, 0, -.2, 0, .084, .056, .416, 1, .74)
-      // Sculpted rounded sneaker + midsole + gold heel tab
-      part(knee, oval, porcelain, 0, -.43, -.048, .084, .074, .155, .48)
-      part(knee, capsule, black, 0, -.472, -.045, .17, .055, .285, .62)
-      part(knee, capsule, golden, 0, -.43, .082, .125, .042, .035, .24, .82)
-    }
+  private play(...patterns: string[]) {
+    const next = this.findAction(...patterns.map(pattern => new RegExp(pattern, 'i')))
+    if (!next || next === this.activeAction) return
+    next.reset().fadeIn(.18).play()
+    this.activeAction?.fadeOut(.18)
+    this.activeAction = next
+  }
 
-    this.shadow = new T.Mesh(new T.PlaneGeometry(1.54, 1.05).rotateX(-Math.PI / 2), c.palette.m.shade.clone())
-    this.shadow.material.color.set(ink)
-    c.scene.add(this.root, this.shadow)
+  updateDriving(dt: number, car: DrivableCar, visible = true) {
+    if (this.root.parent !== car.group) car.group.add(this.root)
+    this.root.position.set(-.38, car.spec.seatY - 1.58, car.spec.seatZ)
+    this.root.rotation.set(0, 0, 0)
+    this.root.visible = visible
+    this.shadow.visible = false
+
+    // This asset has no driving/seated clip. Keep the GLB identity rather than
+    // reverting to the old procedural body; a dedicated seated clip can be added later.
+    this.model && (this.model.visible = visible)
+    this.play('drive', 'steer', 'sit', 'idle')
+    this.mixer?.update(dt)
   }
 
   update(dt: number, position: T.Vector3, floor: number, yaw: number, speed: number, active: boolean) {
-    this.root.visible = this.shadow.visible = active
+    if (this.root.parent !== this.scene) this.scene.add(this.root)
+
+    this.root.visible = active
+    this.shadow.visible = active
     if (!active) return
-    this.root.position.copy(position); this.root.rotation.y = -yaw
-    this.shadow.position.copy(position); this.shadow.position.y = floor + .023
-    const air = position.y - floor > .04
-    this.stride = T.MathUtils.damp(this.stride, Math.min(speed * .18, 1), 13, dt)
-    this.phase += dt * (speed * .98 + 4)
-    const swing = Math.sin(this.phase) * this.stride
-    this.torso.position.y = .92 + Math.abs(swing) * .076 + (air ? .04 : 0)
-    this.torso.rotation.x = -this.stride * .124
-    this.torso.rotation.y = -.122 * swing
-    for (let i = 0; i < 2; i++) {
-      const f = i ? 1 : -1
-      this.legs[i].rotation.x = air ? .3 + f * .51 : swing * f * .82
-      this.feet[i].rotation.x = air ? -.52 : Math.min(0, -Math.cos(this.phase) * this.stride * f) * .85
-      this.arms[i].rotation.x = air ? -f * .98 : -swing * f * .73
-      this.arms[i].rotation.z = f * (air ? .66 : .112)
+
+    this.root.position.copy(position)
+    this.root.rotation.y = -yaw
+    this.shadow.position.set(position.x, floor + .023, position.z)
+
+    const airborne = position.y - floor > .06
+    if (airborne) this.play('jump')
+    else if (speed > 7.5) this.play('sprint')
+    else if (speed > 5.1) this.play('run')
+    else if (speed > .35) this.play('walk')
+    else this.play('idle', 'stand', 'breath')
+
+    const action = this.activeAction
+    if (action) {
+      if (/walk/i.test(action.getClip().name)) action.timeScale = T.MathUtils.clamp(speed / 2.2, .75, 1.6)
+      else if (/run|sprint/i.test(action.getClip().name)) action.timeScale = T.MathUtils.clamp(speed / 5.5, .75, 1.5)
     }
+    this.mixer?.update(dt)
+  }
+
+  remove() {
+    if (this.disposed) return
+    this.disposed = true
+    this.mixer?.stopAllAction()
+    this.root.removeFromParent()
+    this.shadow.removeFromParent()
+    this.shadow.geometry.dispose()
+    this.shadow.material.dispose()
+    this.model?.traverse(object => {
+      if (!(object instanceof T.Mesh)) return
+      const materials = Array.isArray(object.material) ? object.material : [object.material]
+      materials.forEach(material => material.dispose())
+    })
   }
 }

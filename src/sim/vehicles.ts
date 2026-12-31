@@ -3,6 +3,9 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { City } from '../city/geometry'
 import { clamp, envelope, piers, shore, wrap, type Pose } from '../city/plan'
 import { MobileBatch } from './mobile'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 
 export type VehicleKind = 'supercar' | 'hypercar' | 'cabrio' | 'suv' | 'sedan'
 
@@ -29,19 +32,19 @@ export const specs: Record<VehicleKind, VehicleSpec> = {
     kind: 'supercar', model: 'HBTV GT Apex',
     maxSpeed: 44, reverseMax: 13, accel: 22, brakeDecel: 33, turnRate: 2.38,
     grip: 10.6, driftGrip: 2.35, width: 2.04, length: 4.68,
-    seatY: 1.15, seatZ: .08, chaseDist: 6.15, chaseHeight: 1.9,
+    seatY: .66, seatZ: .08, chaseDist: 6.15, chaseHeight: 1.9,
   },
   hypercar: {
     kind: 'hypercar', model: 'Valkyrie Hyperion',
     maxSpeed: 48, reverseMax: 14, accel: 25, brakeDecel: 36, turnRate: 2.48,
     grip: 11.4, driftGrip: 2.45, width: 2.1, length: 4.78,
-    seatY: 1.11, seatZ: .06, chaseDist: 6.25, chaseHeight: 1.86,
+    seatY: .64, seatZ: .06, chaseDist: 6.25, chaseHeight: 1.86,
   },
   cabrio: {
     kind: 'cabrio', model: 'Riviera Cabrio',
     maxSpeed: 39, reverseMax: 12, accel: 19, brakeDecel: 30, turnRate: 2.46,
     grip: 9.9, driftGrip: 2.2, width: 1.96, length: 4.54,
-    seatY: 1.19, seatZ: .12, chaseDist: 5.95, chaseHeight: 1.94,
+    seatY: .68, seatZ: .12, chaseDist: 5.95, chaseHeight: 1.94,
   },
   suv: {
     kind: 'suv', model: 'Sovereign G-Lux',
@@ -53,8 +56,97 @@ export const specs: Record<VehicleKind, VehicleSpec> = {
     kind: 'sedan', model: 'Metro Sport GT',
     maxSpeed: 37, reverseMax: 12, accel: 17.5, brakeDecel: 29, turnRate: 2.28,
     grip: 9.7, driftGrip: 2.45, width: 1.98, length: 4.72,
-    seatY: 1.24, seatZ: .08, chaseDist: 6.25, chaseHeight: 2.0,
+    seatY: .70, seatZ: .08, chaseDist: 6.25, chaseHeight: 2.0,
   },
+}
+
+// Premium vehicle GLBs are loaded once and cloned for each parked/player vehicle.
+// The GLB is a visual replacement only: existing vehicle physics remains authoritative.
+const vehicleModelPaths: Record<VehicleKind, string> = {
+  supercar: '/models/vehicles/player/supercar.glb',
+  hypercar: '/models/vehicles/player/hypercar.glb',
+  cabrio: '/models/vehicles/player/cabrio.glb',
+  suv: '/models/vehicles/player/suv.glb',
+  sedan: '/models/vehicles/player/sedan.glb',
+}
+// Only these authored GLB materials represent exterior body paint. Interior, glass,
+// tyres, chrome, carbon fibre and lights are intentionally excluded from recolouring.
+const vehiclePaintMaterialNames: Record<VehicleKind, string[]> = {
+  supercar: ['Paint_Silver'],
+  hypercar: ['body'],
+  cabrio: ['paint'],
+  suv: ['body'],
+  sedan: ['Body_Paint'],
+}
+
+// Builds one steering pivot and one spinning pivot per wheel, for the supercar and
+// hypercar GLBs. Call while `model` has no parent, so world space is car space.
+// three.js removes dots from node names and turns spaces into underscores.
+export function rigWheels(kind: VehicleKind, model: T.Object3D) {
+  const rig = new T.Group()
+  rig.add(model)
+  rig.updateMatrixWorld(true)
+
+  // For each wheel: `spin` parts roll and steer, `fixed` parts (brakes) only steer.
+  const wheels: { spin: T.Object3D[]; fixed: T.Object3D[] }[] = []
+  const find = (...names: string[]) => names.flatMap(name => model.getObjectByName(name) ?? [])
+
+  if (kind === 'supercar') {
+    for (const [tyre, rim, brake] of [
+      ['Object_4003', 'p918_rim_wei', 'amdb11_brakedisc_FR003'],
+      ['Object_4001', 'p918_rim_wei001', 'amdb11_brakedisc_FR001'],
+      ['Object_4002', 'p918_rim_wei002', 'amdb11_brakedisc_FR004'],
+      ['Object_4004', 'p918_rim_wei003', 'amdb11_brakedisc_FR002'],
+    ]) wheels.push({ spin: find(tyre, rim), fixed: find(brake) })
+  } else if (kind === 'hypercar') {
+    // Each axle group holds separate meshes for its left and right wheel.
+    for (const axle of find('JDM_car_wheel_51', 'JDM_car_wheel001_72')) {
+      const left = { spin: [] as T.Object3D[], fixed: [] as T.Object3D[] }
+      const right = { spin: [] as T.Object3D[], fixed: [] as T.Object3D[] }
+      const axleX = new T.Box3().setFromObject(axle).getCenter(new T.Vector3()).x
+      axle.traverse(object => {
+        if (!(object instanceof T.Mesh)) return
+        const x = new T.Box3().setFromObject(object).getCenter(new T.Vector3()).x
+        const wheel = x < axleX ? left : right
+        const caliper = (object.material as T.Material).name.startsWith('Brake_Caliper')
+        ;(caliper ? wheel.fixed : wheel.spin).push(object)
+      })
+      wheels.push(left, right)
+    }
+  }
+
+  const pivots: { steer: T.Group; spin: T.Group; front: boolean }[] = []
+  for (const wheel of wheels) {
+    if (!wheel.spin.length) continue
+    const box = new T.Box3()
+    for (const part of wheel.spin) box.expandByObject(part)
+    const steer = new T.Group(), spin = new T.Group()
+    box.getCenter(steer.position)
+    steer.add(spin)
+    rig.add(steer)
+    rig.updateMatrixWorld(true)
+    for (const part of wheel.spin) spin.attach(part)
+    for (const part of wheel.fixed) steer.attach(part)
+    // The simulation drives toward local -Z.
+    pivots.push({ steer, spin, front: steer.position.z < 0 })
+  }
+  return { rig, pivots }
+}
+
+const vehicleLoader = new GLTFLoader()
+const vehicleModelCache = new Map<VehicleKind, Promise<GLTF>>()
+function loadVehicleModel(kind: VehicleKind) {
+  let pending = vehicleModelCache.get(kind)
+  if (!pending) {
+    const url = vehicleModelPaths[kind]
+    pending = vehicleLoader.loadAsync(url).catch(error => {
+      console.error(`[Vehicle GLB] Failed to load ${kind} from ${url}`, error)
+      vehicleModelCache.delete(kind)
+      throw error
+    })
+    vehicleModelCache.set(kind, pending)
+  }
+  return pending
 }
 
 export const paintSwatches: { name: string; hex: number }[] = [
@@ -715,12 +807,19 @@ type SharedFleetMaterials = {
 
 export class DrivableCar {
   readonly group = new T.Group()
+  // Keep procedural geometry isolated so a successful GLB load can disable every
+  // generated body part (including rear calipers/wheels) in one operation.
+  readonly proceduralRoot = new T.Group()
+  readonly glbRoot = new T.Group()
   readonly bodyTilt = new T.Group()
   readonly roofGroup = new T.Group()
   readonly steerGroup = new T.Group()
   readonly frontPivots: [T.Group, T.Group] = [new T.Group(), new T.Group()]
   readonly wheelHubs: T.Group[] = []
   readonly paintMat: T.MeshPhysicalMaterial
+  private readonly glbPaintMaterials: T.Material[] = []
+  private readonly glbWheelNodes: { node: T.Object3D; front: boolean; baseX: number; baseY: number; baseZ: number }[] = []
+  private glbWheelPivots: ReturnType<typeof rigWheels>['pivots'] = []
   readonly brakeMat: T.MeshBasicMaterial
   readonly reverseMat: T.MeshBasicMaterial
   readonly headMat: T.MeshBasicMaterial
@@ -778,7 +877,10 @@ export class DrivableCar {
       headPoolMat.dispose(); tailPoolMat.dispose()
     })
 
-    this.group.add(this.bodyTilt)
+    this.proceduralRoot.name = `HBTV-${kind}-procedural-fallback`
+    this.glbRoot.name = `HBTV-${kind}-glb-visual`
+    this.group.add(this.proceduralRoot, this.glbRoot)
+    this.proceduralRoot.add(this.bodyTilt)
 
     const chassis = new T.Mesh(geo.lower[kind], this.paintMat)
     chassis.castShadow = chassis.receiveShadow = true
@@ -828,7 +930,9 @@ export class DrivableCar {
         const cal = new T.Mesh(geo.caliper, sharedMats.caliperRed)
         cal.scale.setScalar(wheelScale)
         pivot.add(cal)
-        this.group.add(pivot)
+        // All generated wheel parts belong to the fallback root and disappear
+        // together when the authored GLB becomes active.
+        this.proceduralRoot.add(pivot)
 
         const hub = new T.Group()
         hub.scale.setScalar(wheelScale)
@@ -854,21 +958,141 @@ export class DrivableCar {
 
     this.syncTransform()
     city.scene.add(this.group)
+    void this.loadPremiumVisual(city)
+  }
+
+  private async loadPremiumVisual(city: City) {
+    try {
+      const gltf = await loadVehicleModel(this.kind)
+      const model = cloneSkeleton(gltf.scene) as T.Group
+      // SkeletonUtils clones the hierarchy but normally shares material instances.
+      // Clone materials per vehicle so changing one parked car never recolours every
+      // other instance of the same GLB.
+      const materialClones = new Map<T.Material, T.Material>()
+      const paintNames = new Set(vehiclePaintMaterialNames[this.kind].map(name => name.toLowerCase()))
+      model.traverse(object => {
+        if (!(object instanceof T.Mesh)) return
+        const cloneMaterial = (source: T.Material): T.Material => {
+          let cloned = materialClones.get(source)
+          if (!cloned) {
+            cloned = source.clone()
+            materialClones.set(source, cloned)
+          }
+          const materialName = source.name.trim().toLowerCase()
+          if (paintNames.has(materialName) && 'color' in cloned) {
+            const paintMaterial = cloned as T.MeshStandardMaterial
+            paintMaterial.color.set(this.color)
+            if (!this.glbPaintMaterials.includes(paintMaterial)) this.glbPaintMaterials.push(paintMaterial)
+          }
+          return cloned
+        }
+        object.material = Array.isArray(object.material)
+          ? object.material.map(cloneMaterial)
+          : cloneMaterial(object.material)
+      })
+      // The vehicle simulation's nose points toward local -Z. The supplied GLBs
+      // face local +Z, so rotate the asset 180 degrees before measuring/fitting it.
+      
+      const vehicleModelRotation: Record<VehicleKind, number> = {
+        supercar: Math.PI,
+        hypercar: Math.PI,
+        cabrio: 0, // Corrected: Cabrio has opposite source orientation
+        suv: Math.PI,
+        sedan: Math.PI,
+      }
+
+      model.rotation.y = vehicleModelRotation[this.kind]
+
+      // Only animate complete, independently pivoted wheel assemblies. Some source
+      // GLBs merge tyres/rims into the body or expose only partial wheel groups; rotating
+      // those meshes by name caused detached-looking wheels and double transforms.
+      const wheelPivotNames: Record<VehicleKind, string[]> = {
+        supercar: [], // source exports wheel surfaces as separate meshes, not reliable pivots
+        hypercar: [], // source exposes only two grouped wheel assemblies; do not guess
+        cabrio: [], // wheel meshes are unnamed in this asset
+        suv: [], // all tyres are one combined mesh
+        sedan: ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'],
+      }
+      const expectedWheelNames = new Set(wheelPivotNames[this.kind].map(name => name.toLowerCase()))
+      if (expectedWheelNames.size) {
+        model.traverse(object => {
+          if (!expectedWheelNames.has(object.name.trim().toLowerCase())) return
+          const front = /wheel_f[lr]/i.test(object.name)
+          this.glbWheelNodes.push({ node: object, front, baseX: object.rotation.x, baseY: object.rotation.y, baseZ: object.rotation.z })
+        })
+      }
+
+      // The supercar GLB has a stray flat mesh that shrinks and off-centres the car.
+      const stray: T.Object3D[] = []
+      model.traverse(object => {
+        if (object instanceof T.Mesh && (object.material as T.Material).name === 'diff_wheel.0') stray.push(object)
+      })
+      stray.forEach(object => object.removeFromParent())
+
+      model.updateMatrixWorld(true)
+      // Fit the authored GLB to the existing physics envelope while preserving proportions.
+      const bounds = new T.Box3().setFromObject(model)
+      const size = bounds.getSize(new T.Vector3())
+      const center = bounds.getCenter(new T.Vector3())
+      if (size.x < 0.01 || size.y < 0.01 || size.z < 0.01) {
+        throw new Error(`Vehicle model ${this.kind} has invalid bounds: ${size.toArray().join(', ')}`)
+      }
+      // Mirrors widen the supercar and sedan bounds, so a width limit made them
+      // too small for the driver. Size those two by length.
+      const byLength = this.kind === 'supercar' || this.kind === 'sedan'
+      const fit = byLength ? this.spec.length / size.z : Math.min(this.spec.width / size.x, this.spec.length / size.z)
+      model.scale.setScalar(fit)
+      model.position.set(-center.x * fit, -bounds.min.y * fit, -center.z * fit)
+      model.traverse(object => {
+        if (object instanceof T.Mesh) {
+          object.castShadow = true
+          object.receiveShadow = true
+          // Preserve GLB materials and textures; do not apply the procedural paint tint.
+        }
+      })
+      model.name = `HBTV-${this.kind}-GLB`
+      model.userData.source = vehicleModelPaths[this.kind]
+      // Switch visual representations atomically: no procedural body, roof,
+      // steering wheel, wheel pivots or calipers remain visible with the GLB.
+      this.proceduralRoot.visible = false
+      const { rig, pivots } = rigWheels(this.kind, model)
+      this.glbWheelPivots = pivots
+      this.glbRoot.add(rig)
+      console.info(`[Vehicle GLB] ${this.kind} loaded`, { url: vehicleModelPaths[this.kind], scale: fit })
+    } catch (error) {
+      // Keep the existing procedural car as a safe fallback, and surface the real error.
+      console.error(`[Vehicle GLB] Keeping procedural ${this.kind} fallback`, error)
+    }
   }
 
   setPaint(hex: number) {
     this.color = hex
+    // Keep the procedural fallback in sync in case its GLB has not loaded yet.
     this.paintMat.color.set(hex)
+    // Recolour only the authored exterior-paint materials on the active GLB.
+    // Each car owns cloned materials, so parked cars can keep independent colours.
+    for (const material of this.glbPaintMaterials) {
+      if ('color' in material) (material as T.MeshStandardMaterial).color.set(hex)
+    }
   }
 
   syncTransform(isPlayerCar = false) {
     this.group.position.set(this.x, this.y, this.z)
     this.group.rotation.y = -this.yaw
     this.bodyTilt.rotation.set(this.pitchAngle, 0, this.rollAngle, 'YXZ')
+    this.glbRoot.rotation.set(this.pitchAngle, 0, this.rollAngle, 'YXZ')
     this.frontPivots[0].rotation.y = -this.steer
     this.frontPivots[1].rotation.y = -this.steer
     this.steerGroup.rotation.set(-.35, 0, -this.steer * 2.4, 'YXZ')
     for (const hub of this.wheelHubs) hub.rotation.x = -this.wheelSpin
+    for (const wheel of this.glbWheelNodes) {
+      wheel.node.rotation.set(wheel.baseX - this.wheelSpin, wheel.front ? wheel.baseY - this.steer : wheel.baseY, wheel.baseZ)
+    }
+
+    for (const wheel of this.glbWheelPivots) {
+      wheel.spin.rotation.x = -this.wheelSpin
+      wheel.steer.rotation.y = wheel.front ? -this.steer : 0
+    }
 
     const brakeGlow = this.braking ? 5.4 : 1.4
     this.brakeMat.color.setRGB(brakeGlow, this.braking ? .18 : .06, this.braking ? .16 : .08)

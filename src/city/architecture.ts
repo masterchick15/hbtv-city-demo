@@ -1,3 +1,4 @@
+import { customFor, overlay } from './signs'
 import { City, champagne, cyan, footprint, golden, ink, porcelain, silver, warm, xyz } from './geometry'
 import { offset, type ActionType } from './spatial'
 import type { Point } from './plan'
@@ -24,6 +25,11 @@ export function entrance(c: City, name: string, x: number, z: number, yaw = 0, w
   // REAL BRAND / VENUE LOGO PLACEHOLDER: this shared entrance-sign call is the
   // common insertion point for official logo artwork across all districts.
   // Replace the generated text plaque with a logo-textured panel when assets exist.
+  const shopWindow = customFor(name, x, z).window
+  if (shopWindow) {
+    const [wx, wz] = p(0, .28)
+    overlay(c, shopWindow, wx, h / 2, wz, w * .66, h, yaw, 'cover')
+  }
   c.plaque(name, px, h + .22 + hsign / 2, pz, w, hsign, accent, yaw)
   for (const sign of [-1, 1]) {
     b(w * .43 * sign, h / 2, 3.55, .36, h, .36, silver, 'metal')
@@ -82,10 +88,12 @@ export function building(c: City, name: string, x: number, z: number, w: number,
   const style = o.style ?? 'office', yaw = o.yaw ?? 0
   const round = o.r ?? (style === 'resort' ? Math.min(w, d) * .31 : style === 'works' ? .1 : 2.7)
   const resort = style === 'terrace' || style === 'resort', work = style === 'works' || style === 'studio'
-  const materials = [0xb9daed, 0x789ebc, 0xadc6d7, 0x92b4bf, 0xdee0dd]
+  // Restrained real-world facade palette: neutral low-chroma glass and stone,
+  // with the warm accents reserved for signage and architectural lighting.
+  const materials = [0x9eafb8, 0x778b98, 0xaeb9bd, 0x879b9d, 0xc2c1b8]
   const variant = o.variant ?? Math.floor(c.random() * 5)
   const glass = o.tint ?? materials[variant % 5]
-  const trim = o.trim ?? (resort ? 0xe9d9bd : variant % 2 ? silver : porcelain)
+  const trim = o.trim ?? (resort ? 0xc9b99f : variant % 2 ? 0x687783 : 0x9b9b91)
   const accent = o.accent ?? (work ? cyan : warm)
   const p = (a: number, b: number) => offset(x, z, a, b, yaw)
   const loop = (inset: number, shift = 0) => {
@@ -129,14 +137,14 @@ export function building(c: City, name: string, x: number, z: number, w: number,
   const look = Math.abs(Math.round(x * 7 + z * 13 + h))
   const pattern = look % 5, face = Math.min(w, d) * .06
   if (h > 16 && style !== 'shop' && !work) {
-    const tone = [0xc7a27a, 0x8a6a52, 0xf0ede6, 0x31404f, 0xb87352][Math.floor(look / 5) % 5]
+    const tone = [0x9a8f7e, 0x737d83, 0xb6b1a6, 0x46545d, 0x88766a][Math.floor(look / 5) % 5]
     const top = h - 1.2, rise = top - podium, cols = Math.max(3, Math.floor(w / 4.5))
     for (const side of [1, -1]) {
       const at = (t: number) => p(t * (w - 7) / 2, side * (d / 2 - face))
-      if (pattern === 0) for (let i = 0; i <= cols; i++) { const [a, b] = at(i / cols * 2 - 1); c.box(a, podium + rise / 2, b, .28, rise, .7, tone, 'metal', yaw) }
+      if (pattern === 0) for (let i = 0; i <= cols; i++) { const [a, b] = at(i / cols * 2 - 1); c.box(a, podium + rise / 2, b, .18, rise, .48, tone, 'metal', yaw) }
       if (pattern === 1) for (let y = podium + 3.8; y < top; y += 3.8) { const [a, b] = at(0); c.box(a, y, b, w - 6, .34, .8, tone, 'stone', yaw) }
       if (pattern === 2) for (let y = podium + 1; y < top - 3; y += 3.8) for (let i = y % 7.6 < 3.8 ? 0 : 1; i <= cols; i += 2) {
-        const [a, b] = at(i / cols * 2 - 1); c.box(a, y, b, 2.7, .2, 1.4, tone, 'stone', yaw); c.box(a, y + .6, b, 2.7, .9, 1.45, 0x2b4a60, 'glass', yaw)
+        const [a, b] = at(i / cols * 2 - 1); c.box(a, y, b, 2.45, .14, .72, tone, 'metal', yaw); c.box(a, y + .6, b, 2.3, .9, .82, 0x344b5a, 'glass', yaw)
       }
       if (pattern === 3) for (let y = podium, i = 0; y < top - 6; y += 7.6, i++) {
         const [a, b] = at(i % 2 ? 1 : -1), [e, g] = at(i % 2 ? -1 : 1); c.beam([a, y, b], [e, y + 7.6, g], .42, .42, tone, 'metal')

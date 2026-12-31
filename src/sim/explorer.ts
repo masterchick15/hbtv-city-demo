@@ -1,3 +1,4 @@
+import type { Look } from '../online/looks'
 import * as T from 'three/webgpu'
 import { clamp, districtAt, heading, polar, railHeight, railRadius, stations, wrap, type CameraMode, type Pose } from '../city/plan'
 import { hotelRoof } from '../city/hospitality'
@@ -38,6 +39,14 @@ export class Explorer {
   private tilt = .655
   private boom = 776
   private travelAngle = 0
+  /** Update the existing GLB character's material-based appearance. */
+  restyle(look: Look) { this.avatar.restyle(look) }
+  /** What other players need to draw us. */
+  netState() {
+    const { x, y, z } = this.position
+    return { x, y, z, yaw: this.modelYaw, hidden: this.level === 'drive' || this.aerial }
+  }
+
   constructor(private world: World) { this.avatar = new Avatar(world.city) }
 
   get aerial() { return this.mode === 'Aerial' }
@@ -254,8 +263,11 @@ export class Explorer {
       const car = this.car
       const first = this.mode === 'First person'
       this.world.vehicles.drive(car, dt, controls.forward, controls.right, controls.handbrake, controls.sprint, first && !this.aerial)
+      this.world.traffic.resolvePlayerCollision(car)
       p.set(car.x, .096, car.z)
-      this.avatar.update(dt, p, this.floor, car.yaw, 0, false)
+      // Keep the player attached to the driver's seat in third-person view.
+      // First-person hides the body to avoid obstructing the cockpit camera.
+      this.avatar.updateDriving(dt, car, !first && !this.aerial)
 
       if (this.aerial) {
         this.setFov(61)
@@ -272,6 +284,9 @@ export class Explorer {
       this.setFov(T.MathUtils.damp(cam.fov, targetFov, 7, dt))
 
       if (first) {
+        // CAMERA: position = where the eye is, lookAt = what it looks at.
+        // damp() / 1 - exp(-k * dt) ease toward a target smoothly at any frame rate. Bigger k = snappier.
+        // If the mouse has been idle, the view swings back behind the car by itself.
         // Driver's cockpit view inside the vehicle, rotating naturally with steering & chassis roll
         if (this.lookIdle > 1.1) {
           this.yaw += wrap(car.yaw - this.yaw) * (1 - Math.exp(-9 * dt))

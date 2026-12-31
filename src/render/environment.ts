@@ -45,9 +45,9 @@ export class Environment {
     // Depth-reconstructed Ground Truth Ambient Occlusion (active in Balanced & High)
     this.gtao = ao(depth, null as unknown as T.Node, camera)
     this.gtao.resolutionScale = .5
-    this.gtao.radius.value = .7
+    this.gtao.radius.value = .52
     this.gtao.samples.value = 12
-    this.gtao.scale.value = 1.08
+    this.gtao.scale.value = .92
     const aoFactor = mix(float(1), this.gtao.getTextureNode().sample(screenUV).r, this.aoStrength)
     const aoLit = vec4(source.rgb.mul(aoFactor), source.a)
 
@@ -56,12 +56,12 @@ export class Environment {
 
     const combined = aoLit.add(this.glow)
     const luma = combined.r.mul(.2126).add(combined.g.mul(.7152)).add(combined.b.mul(.0722))
-    const saturated = mix(vec3(luma), combined.rgb, float(1.12))
-    const vignette = screenUV.sub(.5).length().smoothstep(.2, .8).mul(-.19).add(1)
+    const saturated = mix(vec3(luma), combined.rgb, float(1.035))
+    const vignette = screenUV.sub(.5).length().smoothstep(.2, .8).mul(-.085).add(1)
     const display = renderOutput(vec4(saturated.mul(vignette), float(1))).rgb.clamp(0, 1)
-    const curved = mix(display, display.mul(display).mul(float(3).sub(display.mul(2))), .26)
+    const curved = mix(display, display.mul(display).mul(float(3).sub(display.mul(2))), .075)
     const tone = curved.dot(vec3(.2126, .7152, .0722))
-    const graded = curved.mul(mix(vec3(.95, 1.0, 1.07), vec3(1.05, 1.01, .94), smoothstep(.12, .8, tone)))
+    const graded = curved.mul(mix(vec3(.985, 1.0, 1.015), vec3(1.015, 1.005, .99), smoothstep(.12, .8, tone)))
     const aa = fxaa(vec4(graded, float(1)))
 
     this.effects.outputColorTransform = false
@@ -90,7 +90,7 @@ export class Environment {
       this.renderer.toneMappingExposure = sky.exposure
       this.city.lighting(sky.night)
       this.harbor.light(s.period)
-      this.glow.strength.value = .12 + .2 * sky.night
+      this.glow.strength.value = .075 + .105 * sky.night
       const resolution = s.quality === 'High' ? 4096 : 2048
       sun.shadow.mapSize.setScalar(resolution)
     }
